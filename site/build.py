@@ -2,6 +2,7 @@
 """Stage one portable web root. Never publish the checkout or a development ZIP."""
 
 import argparse
+import hashlib
 from pathlib import Path
 import re
 import shutil
@@ -88,6 +89,11 @@ def build(output, archive=None, *, github_pages=False):
                 raise ValueError(f"Expected readable UTF-8 text in {source.name}")
             (public / name).write_bytes(data)
         html = (HERE / "index.html").read_text(encoding="utf-8")
+        # Returning browsers can cache the last site's scripts and styles even
+        # after fetching new HTML. Tie their URLs to the exact staged bytes.
+        for name in ("style.css", "demo.js"):
+            revision = hashlib.sha256((public / name).read_bytes()).hexdigest()[:16]
+            html = html.replace(f'"{name}"', f'"{name}?v={revision}"')
         if github_pages:
             # The branch is already a complete static site. Skip Jekyll.
             (public / ".nojekyll").touch()

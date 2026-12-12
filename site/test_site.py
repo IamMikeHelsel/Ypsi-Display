@@ -1,5 +1,6 @@
 """Build and integrity checks with no network or release credentials."""
 
+import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -64,7 +65,7 @@ class SiteTests(unittest.TestCase):
             elif url.startswith("icons.svg#"):
                 self.assertIn(url.split("#")[1], symbols)
             elif not url.startswith(("https://", "mailto:")):
-                self.assertTrue((self.output / url).is_file(), url)
+                self.assertTrue((self.output / url.partition("?")[0]).is_file(), url)
         with self.assertRaises(FileExistsError):
             build.build(self.output)
 
@@ -102,6 +103,14 @@ class SiteTests(unittest.TestCase):
         self.assertIn("display icon in your menu bar", panel)
         self.assertIn("mailto:mike@lab44.dev?subject=Ypsi%20feedback", panel)
         self.assertIn("/Ypsi-Display/issues/new?template=bug_report.yml", panel)
+
+    def test_returning_visitors_get_the_current_install_controls(self):
+        build.build(self.output, github_pages=True)
+        html = (self.output / "index.html").read_text()
+        for asset in ("style.css", "demo.js"):
+            digest = hashlib.sha256((self.output / asset).read_bytes()).hexdigest()
+            self.assertIn(f'"{asset}?v={digest[:16]}"', html)
+            self.assertNotIn(f'"{asset}"', html)
 
     def test_github_pages_uses_project_path_and_relative_assets(self):
         build.build(self.output, github_pages=True)

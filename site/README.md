@@ -66,7 +66,9 @@ For the GitHub Pages project path, run
 `python3 -B site/build.py /tmp/ypsi-pages --github-pages`. Include the generated
 `.nojekyll` file at the root. The builder writes the project URL into the
 canonical link, sharing metadata, sitemap and robots.txt. Keep local assets and
-notice links relative so they work under either path.
+notice links relative so they work under either path. The builder versions the
+script and stylesheet URLs with a hash of their contents. This lets returning
+visitors use the installation buttons immediately after an update.
 
 For a stable release, first follow [the direct distribution process](../docs/building.md)
 on macOS. Keep the finalized archive and its adjacent `.zip.sha256` together.
