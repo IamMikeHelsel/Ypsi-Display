@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ypsi — Free display controls for Mac</title>
+  <meta name="description" content="Ypsi is a free, open-source alternative to BetterDisplay for macOS 26 and later. Adjust brightness, warmth and resolution, save setups and create a virtual screen.">
+  <meta name="theme-color" content="#151747">
+  <link rel="canonical" href="https://ypsi.lab44.dev/">
+  <link rel="icon" href="ypsi.png" type="image/png">
+  <link rel="apple-touch-icon" href="ypsi.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ypsi — Display controls for Mac">
+  <meta property="og:description" content="One menu for every display. Try brightness, warmth and resolution in an interactive preview.">
+  <meta property="og:url" content="https://ypsi.lab44.dev/">
+  <meta property="og:image" content="https://ypsi.lab44.dev/twilight.jpg">
+  <meta property="og:image:alt" content="A canoe on a lake beneath the setting sun">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" as="image" href="twilight.webp">
+  <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#features">Skip to features</a>
+<main id="top">
+  <div class="sky">
+    <div class="landscape" aria-hidden="true"></div>
+    <header class="wrap">
+      <a class="brand" href="#top"><img src="ypsi.png" alt="" width="50" height="50">Ypsi</a>
+      <nav aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#faq">FAQ</a>
+        <a class="pill" href="#availability">Get Ypsi <svg aria-hidden="true"><use href="icons.svg#ArrowDown"/></svg></a>
+      </nav>
+    </header>
+    <div class="hero wrap">
+      <div class="intro">
+        <h1>One menu.<br><em>Every display.</em></h1>
+        <p>Adjust brightness, warmth, and resolution from your Mac’s menu bar. Save your whole desk as a setup and switch back in seconds.</p>
+        <div class="actions">
+          <!-- primary --><a class="button" href="#features">Explore features <svg aria-hidden="true"><use href="icons.svg#ArrowDown"/></svg></a><!-- /primary -->
+          <span>Free · macOS 26+</span>
+        </div>
+      </div>
+      <div class="try" id="demo">
+        <form class="panel" aria-label="Interactive display demo" aria-describedby="demo-note" autocomplete="off" hidden>
+          <div class="panel-top">
+            <span class="display-icon"><svg aria-hidden="true"><use href="icons.svg#Monitor"/></svg></span>
+            <div><strong>Studio Display</strong><small id="details">2560 × 1440 · 60 Hz</small></div>
+            <button type="reset" title="Reset demo" aria-label="Reset demo"><svg aria-hidden="true"><use href="icons.svg#RotateCcw"/></svg></button>
+          </div>
+          <div class="adjust">
+            <div class="control">
+              <label for="light"><svg aria-hidden="true"><use href="icons.svg#Sun"/></svg>Brightness</label>
+              <output for="light">90%</output>
+              <input type="range" id="light" min="15" max="100" value="90" aria-label="Brightness">
+            </div>
+            <div class="control">
+              <label for="warm"><svg aria-hidden="true"><use href="icons.svg#Sunset"/></svg>Warmth</label>
+              <output for="warm">20%</output>
+              <input type="range" id="warm" min="0" max="100" value="20" aria-label="Warmth">
+            </div>
+            <div class="control">
+              <label for="size"><svg aria-hidden="true"><use href="icons.svg#PanelsTopLeft"/></svg>Resolution</label>
+              <div class="select">
+                <select id="size">
+                  <option value="1920">1920 × 1080</option>
+                  <option value="2560" selected>2560 × 1440</option>
+                  <option value="3200">3200 × 1800</option>
+                </select>
+                <svg aria-hidden="true"><use href="icons.svg#ChevronDown"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="presets" role="group" aria-label="Example setups">
+            <button type="button" data-setup="day" aria-pressed="true"><svg aria-hidden="true"><use href="icons.svg#Sun"/></svg>Daylight</button>
+            <button type="button" data-setup="focus" aria-pressed="false"><svg aria-hidden="true"><use href="icons.svg#Focus"/></svg>Focus</button>
+            <button type="button" data-setup="evening" aria-pressed="false"><svg aria-hidden="true"><use href="icons.svg#Moon"/></svg>Evening</button>
+          </div>
+          <div class="confirm" hidden>
+            <span>Reverting in <b>15</b>s</span>
+            <button type="button" id="revert">Revert</button>
+            <button type="button" id="keep">Keep</button>
+          </div>
+          <div role="status" class="sr-only"></div>
+        </form>
+        <span id="demo-note" hidden><svg aria-hidden="true"><use href="icons.svg#MousePointer2"/></svg>Try the controls. Only this scene changes.</span>
+        <noscript>Turn on JavaScript to try the display controls in this scene.</noscript>
+      </div>
+    </div>
+  </div>
+  <section id="features" class="wrap features">
+    <div>
+      <p class="eyebrow">The workspace</p>
+      <h2>Set up your desk <br>just once.</h2>
+      <ul>
+        <li><svg aria-hidden="true"><use href="icons.svg#Layers"/></svg><div><h3>Switch the whole setup</h3><p>Save your layout, display modes, dimming, and warmth together. Keep a setup for writing and another for presenting.</p></div></li>
+        <li><svg aria-hidden="true"><use href="icons.svg#Timer"/></svg><div><h3>Try a new resolution</h3><p>Choose a sharper HiDPI mode or make text larger. Ypsi restores the previous mode after 15 seconds unless you choose Keep.</p></div></li>
+        <li><svg aria-hidden="true"><use href="icons.svg#MonitorPlay"/></svg><div><h3>Make room for a screen share</h3><p>Create a temporary virtual display for your presentation. Keep your notes on your own screen.</p></div></li>
+      </ul>
+    </div>
+    <figure>
+      <img alt="Ypsi workspace with display selection, appearance sliders, resolution and monitor controls" src="workspace.webp" width="1708" height="1440" loading="lazy">
+    </figure>
+  </section>
+  <section class="availability" id="availability">
+    <div class="wrap">
+      <div>
+        <img src="ypsi.png" loading="lazy" width="84" height="84" alt="">
+        <h2>Ypsi for Mac</h2>
+        <p>Free and open source under the MIT license. No account, subscriptions or paid features.</p>
+        <!-- availability --><p>The source preview builds on your Mac with Xcode 26 or later. Prefer a ready-to-open app? The first notarized download is still in testing.</p>
+        <a class="button" href="https://github.com/IamMikeHelsel/Ypsi-Display">View on GitHub <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+        <a class="more" href="https://github.com/IamMikeHelsel/homebrew-ypsi">Build with Homebrew <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a><!-- /availability -->
+      </div>
+      <div class="requirements">
+        <h3>Will it work with my Mac?</h3>
+        <p>Start with <strong>macOS 26 or later</strong>. Check your chip and model in Apple menu → About This Mac.</p>
+        <details><summary>Supported Macs</summary>
+          <p><strong>Apple silicon</strong> includes MacBook Air and Pro with M1 or later, MacBook Neo, 24-inch iMac, Mac mini with M1 or later, Mac Studio and the 2023 Mac Pro.</p>
+          <p><strong>Intel on macOS 26</strong> includes the 16-inch MacBook Pro (2019), 13-inch MacBook Pro (2020, four Thunderbolt 3 ports), 27-inch 5K iMac (2020) and Mac Pro (2019). Intel hardware still needs testing.</p>
+        </details>
+        <details><summary>Built-in and external screens</summary>
+          <p>Dim or warm the image on Mac screens, Apple displays and external monitors. Ypsi offers the resolutions and refresh rates macOS reports. The Mac, cable and dock can all affect that list.</p>
+          <p><strong>Physical backlight and contrast</strong> require Apple silicon and a compatible DDC/CI monitor. Try a direct connection if a dock blocks controls. Use macOS brightness controls for built-in displays.</p>
+        </details>
+        <details><summary>What we’ve tested</summary>
+          <p>On an M4 Max Mac we changed and restored brightness and contrast on a Dell U2720Q. Volume changes didn’t take effect. We read the input without switching it.</p>
+          <p>We verified a temporary HiDPI desktop at 30 and 60 Hz. Virtual screens and monitor controls depend on undocumented macOS features. Physical multi-screen mirroring and wake recovery still need testing.</p>
+        </details>
+        <a class="more" href="https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/docs/compatibility.md">Full compatibility guide <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+      </div>
+    </div>
+  </section>
+  <section id="faq" class="wrap faq">
+    <div>
+      <p class="eyebrow">FAQ</p>
+      <h2>Good to know.</h2>
+      <a href="mailto:mike@lab44.dev?subject=Ypsi%20support">Contact support <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+    </div>
+    <div>
+      <details><summary>Is Ypsi a free alternative to BetterDisplay?</summary><p>Yes. Ypsi focuses on everyday display controls, saved setups and a temporary virtual screen. It’s an independent project. Features such as HDR boosting and custom physical display modes are outside its current scope.</p></details>
+      <details><summary>Does Ypsi change my monitor’s backlight?</summary><p>The menu sliders dim or tint the image. To change a physical backlight, open the workspace, select an external display and choose Check controls. Ypsi reads the values back from the monitor and reports any mismatch.</p></details>
+      <details><summary>What happens if my screen goes blank?</summary><p>Wait 15 seconds without choosing Keep after a resolution or layout change. Ypsi tries to restore the previous configuration. If restoration fails, choose Revert again. A monitor input switch is different. Use the monitor’s buttons to return to the Mac input.</p></details>
+      <details><summary>Can I move setups to another Mac?</summary><p>In Setups, export a JSON backup and import it on the other Mac. The same displays and modes must be available before you can apply it. Remove temporary virtual displays first.</p></details>
+      <details><summary>Where does my data go?</summary><p>Ypsi stores favorites, settings and setups on your Mac. It has no account or analytics. Exported backups include display identifiers. The demo runs in your browser and never changes your Mac’s settings.</p></details>
+      <details><summary>How do I get back to the original picture?</summary><p>Choose Reset all in Appearance to remove dimming and warmth across displays. Quitting Ypsi also removes its overlays and temporary virtual display. Confirmed resolutions and monitor settings stay in effect.</p></details>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="brand" href="#top"><img src="ypsi.png" width="39" height="39" alt="">Ypsi</a>
+  <a href="https://lab44.dev/">Made by lab44 <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+</footer>
+</body>
+</html>

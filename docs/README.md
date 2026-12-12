@@ -1,0 +1,13 @@
+# Ypsi guides
+
+Start with compatibility and the quick start before building a local copy.
+
+| File | Purpose |
+|---|---|
+| [README.md](README.md) | Guide index |
+| [compatibility.md](compatibility.md) | Mac models, connections, monitor controls and test results |
+| [quickstart.md](quickstart.md) | Using the workspace, preview controls and recovery |
+| [building.md](building.md) | Building locally and validating a release |
+| [architecture.md](architecture.md) | Controllers, display services and persistence |
+| [release-channels.md](release-channels.md) | Development, preview and stable distribution |
+| [public-distribution-spec.md](public-distribution-spec.md) | Distribution requirements and acceptance |

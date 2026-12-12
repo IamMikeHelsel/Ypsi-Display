@@ -1,0 +1,8 @@
+# Ypsi — Code Owners
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default: route all reviews to the maintainer
+* @IamMikeHelsel
+
+# Workflows require extra scrutiny
+.github/workflows/ @IamMikeHelsel

@@ -1,0 +1,98 @@
+name: Bug Report
+description: Report a bug in Ypsi
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [compatibility guide](https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/docs/compatibility.md) first. Omit serial numbers, display IDs, full setup exports and personal data.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear description of the unexpected behavior.
+      placeholder: What happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce the issue?
+      placeholder: |
+        1. Launch Ypsi
+        2. Click '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: macos-version
+    attributes:
+      label: macOS version
+      options:
+        - macOS 27 (Golden Gate)
+        - macOS 26 (Tahoe)
+        - Other (specify below)
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Mac model, chip, screen and connection
+      placeholder: "Mac Studio M4 Max, Dell U2720Q, direct USB-C or dock model"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: display-type
+    attributes:
+      label: Display setup
+      description: What type of display(s) are you using?
+      multiple: true
+      options:
+        - Built-in (MacBook or iMac)
+        - External via USB-C / Thunderbolt
+        - External via HDMI
+        - External via DisplayPort
+        - Multiple displays
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: ypsi-version
+    attributes:
+      label: Ypsi version
+      description: Version or commit SHA (check Settings or `git log --oneline -1`)
+      placeholder: "e.g. 1.1.0 preview 1"
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: If applicable, add screenshots to help explain the problem.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Any other information (crash logs, console output, etc.).
+    validations:
+      required: false

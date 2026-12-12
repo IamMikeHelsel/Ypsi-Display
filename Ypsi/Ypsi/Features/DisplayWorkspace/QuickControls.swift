@@ -1,0 +1,124 @@
+import AppKit
+import SwiftUI
+
+struct QuickControls: View {
+    @ObservedObject var workspace: DisplayWorkspace
+    @Binding var page: WorkspacePage
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
+                Text("Ypsi").font(.title2.weight(.semibold))
+                Spacer()
+                Menu("Setups") {
+                    ForEach(workspace.setups) { setup in
+                        Button(setup.name) { workspace.applySetup(setup) }
+                            .disabled(
+                                workspace.hasPendingChange
+                                    || workspace.virtualDisplay.displayID != nil)
+                    }
+                    if !workspace.setups.isEmpty { Divider() }
+                    Button("Manage setups…") { show(.setups) }
+                }.menuStyle(.borderlessButton).fixedSize()
+                Button("Settings", systemImage: "gearshape") { show(.settings) }
+                    .labelStyle(.iconOnly).help("Settings")
+                AppOptions(workspace: workspace)
+            }
+            .buttonStyle(.borderless)
+            WorkspaceFeedback(workspace: workspace)
+            if let display = workspace.selectedDisplay,
+                let controller = workspace.controller(for: display)
+            {
+                HStack {
+                    Image(systemName: display.isBuiltIn ? "laptopcomputer" : "display")
+                        .foregroundStyle(.secondary)
+                    if workspace.displays.count > 1 {
+                        DisplaySelector(workspace: workspace, display: display).labelsHidden()
+                    } else {
+                        Text(display.name).font(.headline).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                AppearanceControls(workspace: workspace, display: display, compact: true)
+                GroupBox {
+                    VStack(spacing: 10) {
+                        HStack {
+                            Text("Resolution")
+                            Spacer()
+                            Picker(
+                                "Resolution",
+                                selection: Binding(
+                                    get: { controller.currentMode?.id ?? "" },
+                                    set: { choice in
+                                        if let mode = controller.allModes.first(where: {
+                                            $0.id == choice
+                                        }) {
+                                            controller.applyFavorite(mode)
+                                        }
+                                    })
+                            ) {
+                                if let current = controller.currentMode {
+                                    Text(current.quickLabel).tag(current.id)
+                                } else {
+                                    Text("Unavailable").tag("")
+                                }
+                                ForEach(controller.quickChoices) { mode in
+                                    Text(mode.quickLabel).tag(mode.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                            .disabled(controller.quickChoices.isEmpty)
+                            FavoriteButton(viewModel: controller)
+                        }
+                        RefreshPicker(viewModel: controller)
+                        FavoriteStrip(viewModel: controller)
+                    }.padding(8)
+                }
+                .disabled(workspace.hasPendingChange && !controller.showingConfirmation)
+                HStack {
+                    Button("Identify", action: workspace.identifyDisplays).buttonStyle(.link)
+                    Spacer()
+                    Button("Open workspace", systemImage: "arrow.up.right.square") {
+                        show(.display)
+                    }.buttonStyle(.borderedProminent)
+                }
+            } else {
+                Text("No displays found.").foregroundStyle(.secondary)
+                HStack {
+                    Button("Refresh", action: workspace.refresh)
+                    Button("Open workspace") { show(.display) }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 368)
+        .groupBoxStyle(WorkspaceBoxStyle())
+    }
+
+    private func show(_ destination: WorkspacePage) {
+        page = destination
+        openWindow(id: "workspace")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+extension DisplayMode {
+    var quickLabel: String {
+        "\(Int(pointSize.width)) × \(Int(pointSize.height))" + (isHiDPI ? " · HiDPI" : "")
+    }
+}
+
+extension ModePickerViewModel {
+    /// Keep the menu short. Favor starred sizes and offer the rest in the workspace.
+    var quickChoices: [DisplayMode] {
+        var seen: Set<String> = []
+        if let currentMode { seen.insert(currentMode.quickLabel) }
+        return (favorites + groupedModes.map(\.primaryMode)).filter {
+            seen.insert($0.quickLabel).inserted
+        }
+    }
+}

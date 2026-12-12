@@ -1,0 +1,20 @@
+# Project map
+
+See [the repository layout](README.md#project), [architecture](docs/architecture.md)
+and [compatibility guide](docs/compatibility.md).
+
+| Implemented feature | Source and tests |
+|---|---|
+| Inventory and mode selection | [App models](Ypsi/Ypsi/README.md), [native tests](Ypsi/YpsiTests/README.md) |
+| Quick controls, saved setups, appearance, recovery and virtual displays | [Display workspace](Ypsi/Ypsi/Features/DisplayWorkspace/README.md) |
+| Physical monitor controls | [Hardware service](Ypsi/Ypsi/Features/HardwareControl/README.md) |
+| Source previews and stable verification | [Distribution spec](docs/public-distribution-spec.md), [channel guide](docs/release-channels.md) |
+| Interactive demo | [Website](site/README.md) |
+
+## Pending
+
+The first notarized stable app and corresponding binary cask require release
+acceptance. Intel testing, physical multi-monitor recovery and broader dock
+coverage remain open. See [compatibility](docs/compatibility.md) for the tested
+hardware. Headless virtual screens, physical EDID overrides, Intel DDC and
+HDR boosting are outside the current feature set.

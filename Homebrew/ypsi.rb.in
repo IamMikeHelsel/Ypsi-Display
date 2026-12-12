@@ -1,0 +1,25 @@
+cask "ypsi" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/IamMikeHelsel/Ypsi-Display/releases/download/v#{version}/Ypsi-v#{version}.zip"
+  name "Ypsi"
+  desc "Menu bar utility for managing Mac displays and saved setups"
+  homepage "https://ypsi.lab44.dev/"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on macos: :tahoe
+
+  app "Ypsi.app"
+
+  uninstall quit: "Ypsi.lab44.dev.Ypsi"
+
+  zap trash: [
+    "~/Library/Caches/Ypsi.lab44.dev.Ypsi",
+    "~/Library/Preferences/Ypsi.lab44.dev.Ypsi.plist",
+  ]
+end
