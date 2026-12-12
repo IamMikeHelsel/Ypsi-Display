@@ -3,50 +3,124 @@ import CoreGraphics
 import Darwin
 import Foundation
 import IOKit
+import Synchronization
+
+/// Only used synchronously on the bus queue. Separating a transfer from the
+/// target check lets the permit be tested immediately before each Set.
+nonisolated protocol DDCConnection {
+    func read(_ control: DDCControl) throws -> DDCReading
+    func prepareTransfer() throws
+    func transfer(_ bytes: [UInt8]) throws
+    func waitForMonitor()
+}
+
+/// Native I2C calls cannot be interrupted. A timeout revokes all future Set
+/// transfers and resumes the caller once, without opening a second bus queue.
+private nonisolated final class DDCReply<Value: Sendable>: Sendable {
+    private let pending: Mutex<CheckedContinuation<Value, Error>?>
+
+    init(_ continuation: CheckedContinuation<Value, Error>) {
+        pending = Mutex(continuation)
+    }
+
+    var isPending: Bool { pending.withLock { $0 != nil } }
+
+    /// Only the winner can expire a permit or return a value. Compute bus
+    /// results outside this critical section, so the timer can always run.
+    func resolve(_ result: () -> Result<Value, Error>) {
+        pending.withLock { slot in
+            guard let reply = slot else { return }
+            slot = nil
+            reply.resume(with: result())
+        }
+    }
+}
 
 /// All bus activity uses one serial queue, including delays, to keep replies paired
 /// with requests. No IOAVService work runs on the UI or Swift cooperative executors.
-nonisolated final class AppleSiliconDDCTransport: DDCTransport, @unchecked Sendable {
+nonisolated final class AppleSiliconDDCTransport: DDCTransport {
     private let queue = DispatchQueue(label: "Ypsi.hardware.ddc", qos: .userInitiated)
+    private let timeout: DispatchTimeInterval
+    private let connect: @Sendable (DDCDisplayTarget) throws -> any DDCConnection
+
+    init(
+        timeout: DispatchTimeInterval = .seconds(3),
+        connect: @escaping @Sendable (DDCDisplayTarget) throws -> any DDCConnection = {
+            try Connection(target: $0)
+        }
+    ) {
+        self.timeout = timeout
+        self.connect = connect
+    }
 
     func read(_ control: DDCControl, target: DDCDisplayTarget) async throws -> DDCReading {
-        try await perform {
-            let connection = try Connection(target: target)
-            return try connection.read(control)
+        try await perform { [connect] in
+            try connect(target).read(control)
         }
     }
 
-    func write(_ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget)
-        async throws
-        -> DDCReading
-    {
-        try await perform {
-            let connection = try Connection(target: target)
+    func write(
+        _ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget,
+        permit: HardwareWritePermit
+    ) async throws -> DDCReading {
+        try await perform(permit: permit) { [connect] in
+            try permit.check()
+            let connection = try connect(target)
             let current = try connection.read(control)
             try current.validateWrite(value, for: control, expected: expected)
             guard current.current != value else { return current }
-            try connection.validateIdentity()
-            // An input switch can disconnect this Mac after the first transfer.
-            try connection.send(
-                DDCPacket.write(control, value: value), repeatTransfer: control != .input)
-            // Monitor firmware may need time to settle before a Get VCP request.
-            usleep(100_000)
+            let bytes = DDCPacket.write(control, value: value)
+            func setValue() throws {
+                try connection.prepareTransfer()
+                try permit.beginTransfer()
+                try connection.transfer(bytes)
+            }
+            try setValue()
+            // Some monitors only accept the repeat. Input can disconnect the
+            // Mac, so send it once. The first successful Set can take effect
+            // even if a repeat fails or is cancelled. Verify what happened.
+            if control != .input {
+                do { try setValue() } catch let error as DDCError
+                    where error == .displayChanged || error == .ambiguousConnection
+                {
+                    throw DDCError.readbackUnavailable
+                } catch {
+                    // The read below validates the identity before touching the bus.
+                }
+            }
+            connection.waitForMonitor()
             do { return try connection.read(control) } catch {
                 throw DDCError.readbackUnavailable
             }
         }
     }
 
-    private func perform<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws
-        -> T
-    {
+    private func perform<T: Sendable>(
+        permit: HardwareWritePermit? = nil, _ operation: @escaping @Sendable () throws -> T
+    ) async throws -> T {
         try Task.checkCancellation()
         return try await withCheckedThrowingContinuation { continuation in
-            queue.async { continuation.resume(with: Result(catching: operation)) }
+            let reply = DDCReply(continuation)
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak reply] in
+                reply?.resolve { .failure(permit?.expire() ?? DDCError.timedOut) }
+            }
+            queue.async {
+                guard reply.isPending else { return }
+                let result = Result(catching: operation)
+                reply.resolve { result }
+            }
         }
     }
 
-    private final class Connection {
+    static func uniqueEndpoint<T>(_ candidates: [T], iteratorValid: Bool) throws -> T {
+        guard iteratorValid else { throw DDCError.displayChanged }
+        guard candidates.count == 1, let endpoint = candidates.first else {
+            throw candidates.isEmpty ? DDCError.unavailable : DDCError.ambiguousConnection
+        }
+        return endpoint
+    }
+
+    private final class Connection: DDCConnection {
         private typealias CreateInfo =
             @convention(c) (CGDirectDisplayID) -> Unmanaged<CFDictionary>?
         private typealias CreateService =
@@ -165,9 +239,8 @@ nonisolated final class AppleSiliconDDCTransport: DDCTransport, @unchecked Senda
                     }
                     candidates.append((endpoint, address))
                 }
-                guard candidates.count == 1, let endpoint = candidates.first else {
-                    throw candidates.isEmpty ? DDCError.unavailable : DDCError.ambiguousConnection
-                }
+                let endpoint = try AppleSiliconDDCTransport.uniqueEndpoint(
+                    candidates, iteratorValid: IOIteratorIsValid(iterator) != 0)
                 self.target = target
                 service = endpoint.0
                 chipAddress = endpoint.1
@@ -208,23 +281,27 @@ nonisolated final class AppleSiliconDDCTransport: DDCTransport, @unchecked Senda
             try target.validate(among: monitors)
         }
 
-        func send(_ bytes: [UInt8], repeatTransfer: Bool = true) throws {
-            // Some DCP/monitor combinations acknowledge but ignore the first transfer.
-            // Repeat Get VCP and absolute level writes only.
-            for _ in 0..<(repeatTransfer ? 2 : 1) {
-                usleep(10_000)
-                try validateIdentity()
-                var packet = bytes
-                let result = packet.withUnsafeMutableBytes {
-                    writeI2C(service, chipAddress, 0x51, $0.baseAddress, UInt32($0.count))
-                }
-                guard result == KERN_SUCCESS else { throw DDCError.transport(result) }
-            }
+        func prepareTransfer() throws {
+            usleep(10_000)
+            try validateIdentity()
         }
+
+        func transfer(_ bytes: [UInt8]) throws {
+            var packet = bytes
+            let result = packet.withUnsafeMutableBytes {
+                writeI2C(service, chipAddress, 0x51, $0.baseAddress, UInt32($0.count))
+            }
+            guard result == KERN_SUCCESS else { throw DDCError.transport(result) }
+        }
+
+        func waitForMonitor() { usleep(100_000) }
 
         func read(_ control: DDCControl) throws -> DDCReading {
             for attempt in 0..<3 {
-                try send(DDCPacket.read(control))
+                for _ in 0..<2 {
+                    try prepareTransfer()
+                    try transfer(DDCPacket.read(control))
+                }
                 usleep(60_000)
                 try validateIdentity()
                 var bytes = [UInt8](repeating: 0, count: 12)

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build a development copy with a local signature and isolated preferences.
 set -euo pipefail
+unset CDPATH
 if [ "$#" -gt 1 ]; then
     echo "Usage: scripts/build-local.sh [new-build-directory]" >&2
     exit 64
@@ -22,4 +23,4 @@ xcodebuild build -project Ypsi/Ypsi.xcodeproj -scheme Ypsi \
 
 codesign --verify --deep --strict "$app"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = dev.lab44.ypsi.Local
-printf 'Built a local development copy. Open with\nopen "%s"\n' "$app"
+printf 'Built a local development copy. Open with\nopen %q\n' "$app"

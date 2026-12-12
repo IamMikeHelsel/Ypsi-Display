@@ -1,8 +1,66 @@
+import AppKit
+import ServiceManagement
 import XCTest
 
 @testable import Ypsi
 
 final class ContentViewTests: XCTestCase {
+    @MainActor
+    func test_DisplayOverlaysStayVisibleWhenYpsiLosesFocusOrIsHidden() {
+        let frame = NSRect(x: 0, y: 0, width: 320, height: 120)
+        // Construct the real panels without ordering them onto a user's desktop.
+        for panel in [AppearancePanel(frame: frame), NSPanel(displayOverlayFrame: frame)] {
+            defer { panel.close() }
+            XCTAssertFalse(panel.isVisible)
+            XCTAssertFalse(panel.hidesOnDeactivate)
+            XCTAssertFalse(panel.canHide)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+            XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        }
+    }
+
+    @MainActor
+    func test_LoginApprovalRefreshesOnActivationWithoutRegisteringTwice() {
+        let service = TestLoginItem()
+        let notifications = NotificationCenter()
+        let login = LoginLaunchSettings(service: service, notifications: notifications)
+        XCTAssertFalse(login.registered)
+        XCTAssertTrue(service.requests.isEmpty)
+        login.setRegistered(true)
+        XCTAssertTrue(login.registered)
+        XCTAssertTrue(login.needsApproval)
+        login.setRegistered(true)
+        XCTAssertEqual(service.requests, [true])
+
+        service.status = .enabled
+        notifications.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertTrue(login.registered)
+        XCTAssertFalse(login.needsApproval)
+        service.status = .requiresApproval
+        notifications.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertTrue(login.needsApproval)
+        login.setRegistered(false)
+        XCTAssertFalse(login.registered)
+        XCTAssertFalse(login.needsApproval)
+        XCTAssertEqual(service.requests, [true, false])
+    }
+
+    @MainActor
+    func test_FailedLoginUpdateReflectsActualStateAndRetryClearsError() {
+        let service = TestLoginItem()
+        let login = LoginLaunchSettings(service: service, notifications: NotificationCenter())
+        service.rejectRegistration = true
+        login.setRegistered(true)
+        XCTAssertFalse(login.registered)
+        XCTAssertFalse(login.needsApproval)
+        XCTAssertNotNil(login.errorMessage)
+        service.rejectRegistration = false
+        login.setRegistered(true)
+        XCTAssertTrue(login.needsApproval)
+        XCTAssertNil(login.errorMessage)
+        XCTAssertEqual(service.requests, [true, true])
+    }
+
     func test_SettingsIdentifyTheInstalledBuildAndPublicReleaseHistory() throws {
         let info = try XCTUnwrap(Bundle.main.infoDictionary)
         let version = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)
@@ -111,5 +169,23 @@ final class ContentViewTests: XCTestCase {
     func test_WorkspaceArtworkShipsInHostBundle() throws {
         let image = try XCTUnwrap(TwilightArtwork.source)
         XCTAssertGreaterThan(image.size.width, image.size.height)
+    }
+}
+
+@MainActor
+private final class TestLoginItem: LoginItemService {
+    var status = SMAppService.Status.notRegistered
+    var rejectRegistration = false
+    var requests: [Bool] = []
+
+    func register() throws {
+        requests.append(true)
+        if rejectRegistration { throw CocoaError(.fileWriteNoPermission) }
+        status = .requiresApproval
+    }
+
+    func unregister() throws {
+        requests.append(false)
+        status = .notRegistered
     }
 }

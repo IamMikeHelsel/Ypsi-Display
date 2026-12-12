@@ -166,6 +166,13 @@ protocol DisplayModeProviding {
 protocol DisplayModeSwitching {
     /// Applies the specified display mode to its associated display.
     func apply(mode: DisplayMode) throws
+    func apply(mode: DisplayMode, matching identity: String) throws
+}
+
+extension DisplayModeSwitching {
+    func apply(mode: DisplayMode, matching identity: String) throws {
+        try apply(mode: mode)
+    }
 }
 
 /// A protocol defining the interface for persisting display preferences.

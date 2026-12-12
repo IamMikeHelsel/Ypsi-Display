@@ -13,16 +13,18 @@ struct QuickControls: View {
                     .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
                 Text("Ypsi").font(.title2.weight(.semibold))
                 Spacer()
-                Menu("Setups") {
-                    ForEach(workspace.setups) { setup in
-                        Button(setup.name) { workspace.applySetup(setup) }
-                            .disabled(
-                                workspace.hasPendingChange
-                                    || workspace.virtualDisplay.displayID != nil)
-                    }
-                    if !workspace.setups.isEmpty { Divider() }
-                    Button("Manage setups…") { show(.setups) }
-                }.menuStyle(.borderlessButton).fixedSize()
+                if !workspace.setups.isEmpty {
+                    Menu("Setups") {
+                        ForEach(workspace.setups) { setup in
+                            Button(setup.name) { workspace.applySetup(setup) }
+                                .disabled(
+                                    workspace.hasPendingChange
+                                        || workspace.virtualDisplay.displayID != nil)
+                        }
+                        Divider()
+                        Button("Manage setups…") { show(.setups) }
+                    }.menuStyle(.borderlessButton).fixedSize()
+                }
                 Button("Settings", systemImage: "gearshape") { show(.settings) }
                     .labelStyle(.iconOnly).help("Settings")
                 AppOptions(workspace: workspace)
@@ -74,15 +76,19 @@ struct QuickControls: View {
                             .disabled(controller.quickChoices.isEmpty)
                             FavoriteButton(viewModel: controller)
                         }
-                        RefreshPicker(viewModel: controller)
+                        if controller.refreshChoices.count > 1 {
+                            RefreshPicker(viewModel: controller)
+                        }
                         FavoriteStrip(viewModel: controller)
                     }.padding(8)
                 }
                 .disabled(workspace.hasPendingChange && !controller.showingConfirmation)
                 HStack {
-                    Button("Identify", action: workspace.identifyDisplays).buttonStyle(.link)
+                    if workspace.displays.count > 1 {
+                        Button("Identify", action: workspace.identifyDisplays).buttonStyle(.link)
+                    }
                     Spacer()
-                    Button("Open workspace", systemImage: "arrow.up.right.square") {
+                    Button("Open workspace") {
                         show(.display)
                     }.buttonStyle(.borderedProminent)
                 }
@@ -117,8 +123,13 @@ extension ModePickerViewModel {
     var quickChoices: [DisplayMode] {
         var seen: Set<String> = []
         if let currentMode { seen.insert(currentMode.quickLabel) }
-        return (favorites + groupedModes.map(\.primaryMode)).filter {
-            seen.insert($0.quickLabel).inserted
+        let limit = 6
+        let nearby = groupedModes.indices.sorted { lhs, rhs in
+            (abs(lhs - sliderIndex), lhs) < (abs(rhs - sliderIndex), rhs)
+        }.map { groupedModes[$0].primaryMode }
+        let options = (favorites + nearby).filter { seen.insert($0.quickLabel).inserted }
+        return options.prefix(limit).sorted {
+            ($0.pointSize.width, $0.pointSize.height) < ($1.pointSize.width, $1.pointSize.height)
         }
     }
 }

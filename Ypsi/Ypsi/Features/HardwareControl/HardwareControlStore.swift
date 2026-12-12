@@ -1,5 +1,71 @@
 import Combine
 import Foundation
+import Synchronization
+
+/// Display callbacks can run while the main actor is busy. Revoke on the
+/// callback thread and reopen only after a complete, current inventory.
+nonisolated final class HardwareWriteGate: Sendable {
+    private struct State {
+        var generation: UInt64 = 0
+        var suspended = false
+        var permit: HardwareWritePermit?
+    }
+    private let state = Mutex(State())
+
+    var generation: UInt64 { state.withLock { $0.generation } }
+
+    func suspend() {
+        state.withLock {
+            $0.permit?.revoke()
+            $0.suspended = true
+            $0.generation &+= 1
+        }
+    }
+
+    @discardableResult
+    func resume(ifGeneration generation: UInt64) -> Bool {
+        state.withLock {
+            guard $0.generation == generation else { return false }
+            $0.suspended = false
+            return true
+        }
+    }
+
+    fileprivate func acquire(ifGeneration generation: UInt64) -> HardwareWritePermit? {
+        state.withLock {
+            guard !$0.suspended, $0.generation == generation, $0.permit == nil else { return nil }
+            let permit = HardwareWritePermit()
+            $0.permit = permit
+            return permit
+        }
+    }
+
+    fileprivate func release(_ permit: HardwareWritePermit) {
+        state.withLock {
+            permit.revoke()
+            if $0.permit === permit { $0.permit = nil }
+        }
+    }
+}
+
+/// Held across queueing, the physical change and verification. The workspace
+/// also observes this lease, even when its original monitor disappears.
+@MainActor
+final class HardwareWriteCoordinator: ObservableObject {
+    @Published private(set) var isWriting = false
+    nonisolated let gate = HardwareWriteGate()
+
+    fileprivate func acquire(ifGeneration generation: UInt64) -> HardwareWritePermit? {
+        guard !isWriting, let permit = gate.acquire(ifGeneration: generation) else { return nil }
+        isWriting = true
+        return permit
+    }
+
+    fileprivate func release(_ permit: HardwareWritePermit) {
+        gate.release(permit)
+        isWriting = false
+    }
+}
 
 @MainActor
 final class HardwareControlStore: ObservableObject {
@@ -11,11 +77,19 @@ final class HardwareControlStore: ObservableObject {
     let target: DDCDisplayTarget
     var canWrite: () -> Bool = { true }
     private let transport: any DDCTransport
+    private let coordinator: HardwareWriteCoordinator
+    let generation: UInt64
+    private var activePermit: HardwareWritePermit?
     private var active = true
 
-    init(target: DDCDisplayTarget, transport: any DDCTransport) {
+    init(
+        target: DDCDisplayTarget, transport: any DDCTransport,
+        coordinator: HardwareWriteCoordinator? = nil
+    ) {
         self.target = target
         self.transport = transport
+        self.coordinator = coordinator ?? HardwareWriteCoordinator()
+        generation = self.coordinator.gate.generation
     }
 
     func refresh() async {
@@ -55,11 +129,15 @@ final class HardwareControlStore: ObservableObject {
         guard active, !isBusy, let input = readings[.input], let value = DDCPacket.inputValue(text),
             input.current != value
         else { return nil }
-        return DDCInputChange(target: target, from: input, to: value)
+        return DDCInputChange(target: target, generation: generation, from: input, to: value)
     }
 
     func setInput(_ change: DDCInputChange) async {
         guard active, !isBusy, change.target == target, change.to != 0 else { return }
+        guard change.generation == generation else {
+            message = DDCError.displayChanged.localizedDescription
+            return
+        }
         guard readings[.input] == change.from else {
             message = DDCError.controlChanged.localizedDescription
             return
@@ -69,19 +147,36 @@ final class HardwareControlStore: ObservableObject {
 
     private func write(_ value: UInt16, for control: DDCControl) async {
         guard active, !isBusy, !Task.isCancelled, let current = readings[control] else { return }
+        guard current.current != value else { return }
+        guard !coordinator.isWriting else {
+            message = "Wait for the pending monitor change to finish."
+            return
+        }
         guard canWrite() else {
             message = "Finish the pending display preview before changing monitor controls."
             return
         }
-        guard current.current != value else { return }
+        guard let permit = coordinator.acquire(ifGeneration: generation) else {
+            message = DDCError.displayChanged.localizedDescription
+            return
+        }
+        activePermit = permit
         isBusy = true
         message = nil
-        defer { isBusy = false }
+        defer {
+            activePermit = nil
+            coordinator.release(permit)
+            isBusy = false
+        }
         do {
-            let observed = try validate(
-                await transport.write(control, value: value, expected: current, target: target),
-                for: control)
+            let result = try await withTaskCancellationHandler {
+                try await transport.write(
+                    control, value: value, expected: current, target: target, permit: permit)
+            } onCancel: {
+                permit.revoke()
+            }
             guard active else { return }
+            let observed = try validate(result, for: control)
             guard control == .input || observed.maximum == current.maximum else {
                 throw DDCError.controlChanged
             }
@@ -97,6 +192,9 @@ final class HardwareControlStore: ObservableObject {
                 message =
                     "\(control.title) returned \(observed.current) of \(observed.maximum). You requested \(value)."
             }
+        } catch is CancellationError {
+            // Cancellation before the first transfer leaves the known value intact.
+            return
         } catch {
             guard active else { return }
             // Do not display a requested or stale value as a successful hardware change.
@@ -114,6 +212,7 @@ final class HardwareControlStore: ObservableObject {
 
     func invalidate() {
         active = false
+        activePermit?.revoke()
         readings.removeAll()
         failures.removeAll()
         message = nil

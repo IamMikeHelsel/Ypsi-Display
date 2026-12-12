@@ -13,11 +13,13 @@ Your settings stay on this Mac. No account, tracking or paid features.
 
 <!-- latest-preview -->
 
-**[Ypsi 1.1.0 preview 3](https://github.com/IamMikeHelsel/Ypsi-Display/releases/tag/source-1.1.0-preview.3)** · **Build 4** · [Source code](https://github.com/IamMikeHelsel/Ypsi-Display/tree/source-1.1.0-preview.3)
+**[Ypsi 1.1.0 preview 4](https://github.com/IamMikeHelsel/Ypsi-Display/releases/tag/source-1.1.0-preview.4)** · **Build 5** · [Source code](https://github.com/IamMikeHelsel/Ypsi-Display/tree/source-1.1.0-preview.4)
 
-Settings now shows the installed version and build number, with a link to release history. The website adds copyable Homebrew commands and a first-run guide.
+The menu now shows nearby and starred sizes first. Ypsi saves the original settings before a preview and offers Restore after an unexpected quit. Monitor changes pause during previews, and failed rollbacks keep a recovery copy.
 
 <!-- /latest-preview -->
+
+[Initial code review and remaining checks](docs/initial-review.md) · [Recover an interrupted change](docs/quickstart.md#recover-an-interrupted-change)
 
 You need **macOS 26 or later** and **full Xcode 26 or later**. Command Line
 Tools alone won’t work. The first notarized app is still in testing. Follow
@@ -64,7 +66,7 @@ preferences separate from the Developer ID build. Quit Ypsi before switching cop
    to adjust the image. **Reset all** clears both effects on every screen.
 2. Choose **Open workspace** and select a display. Drag toward **Larger text**
    or **More space** and release. Choose **Keep** within 15 seconds or wait
-   for Ypsi to restore the previous mode. If recovery fails, choose **Revert** again.
+   for Ypsi to restore the previous mode. If recovery fails, choose **Retry Revert**.
 3. Open **Setups** and choose **Save current**. A setup includes display modes,
    layout and software appearance. Physical monitor settings stay separate.
 4. Close the workspace to keep Ypsi in the menu bar. Use the ellipsis menu to quit.

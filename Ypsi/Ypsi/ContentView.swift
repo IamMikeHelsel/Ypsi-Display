@@ -113,11 +113,12 @@ struct ContentView: View {
             .navigationTitle(page == .display ? "Displays" : page.rawValue)
             .toolbar {
                 ToolbarItemGroup {
-                    Button("Identify", systemImage: "number.square") {
-                        workspace.identifyDisplays()
+                    if workspace.displays.count > 1 {
+                        Button("Identify", systemImage: "number.square") {
+                            workspace.identifyDisplays()
+                        }
+                        .help("Show the display number on each screen")
                     }
-                    .disabled(workspace.displays.isEmpty)
-                    .help("Show the display number on each screen")
                     Button("Refresh", systemImage: "arrow.clockwise") { workspace.refresh() }
                         .help("Refresh connected displays")
                         .keyboardShortcut("r")
@@ -166,7 +167,12 @@ struct ContentView: View {
                 }
                 .disabled(workspace.hasPendingChange && !controller.showingConfirmation)
                 if let hardware = workspace.hardwareController(for: display) {
-                    HardwareControlView(store: hardware).disabled(workspace.hasPendingChange)
+                    DisclosureGroup("Monitor controls") {
+                        HardwareControlView(store: hardware)
+                            .disabled(workspace.hasPendingChange)
+                            .padding(.top, 6)
+                    }
+                    .id(ObjectIdentifier(hardware))
                 }
                 if workspace.canRestore(display) {
                     Toggle(
@@ -364,13 +370,52 @@ struct AppOptions: View {
 
 struct WorkspaceFeedback: View {
     @ObservedObject var workspace: DisplayWorkspace
+    @State private var confirmingDiscard = false
 
     var body: some View {
         VStack(spacing: 8) {
+            if workspace.hasInterruptedPreview {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Unfinished display change", systemImage: "arrow.uturn.backward.circle")
+                        .font(.headline)
+                    Text(
+                        workspace.canRestoreInterruptedPreview
+                            ? "Reconnect the original screens to restore their previous settings."
+                            : "Ypsi couldn’t read the recovery copy. Check your displays in System Settings before discarding it."
+                    )
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("Discard…") { confirmingDiscard = true }
+                            .confirmationDialog(
+                                "Discard the recovery copy?", isPresented: $confirmingDiscard,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Discard copy", role: .destructive) {
+                                    workspace.discardInterruptedPreview()
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text(
+                                    "Your current settings will stay in place. Ypsi won’t be able to restore this copy later."
+                                )
+                            }
+                        Spacer()
+                        if workspace.canRestoreInterruptedPreview {
+                            Button("Restore", action: workspace.restoreInterruptedPreview)
+                                .buttonStyle(.borderedProminent)
+                        } else {
+                            Button("Display Settings…", action: openDisplaySettings)
+                        }
+                    }
+                }
+                .padding(12)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            }
             if let name = workspace.previewName {
                 ConfirmationBanner(
                     title: "Keep “\(name)”?", seconds: workspace.secondsRemaining,
-                    keep: workspace.confirmConfiguration, revert: workspace.revertConfiguration)
+                    keep: workspace.confirmConfiguration, revert: workspace.revertConfiguration,
+                    acceptCurrent: workspace.acceptCurrentLayoutAfterFailure)
             }
             ForEach(workspace.displays) { display in
                 if let controller = workspace.controller(for: display) {
@@ -378,7 +423,8 @@ struct WorkspaceFeedback: View {
                         ConfirmationBanner(
                             title: "Keep settings for \(display.name)?",
                             seconds: controller.confirmationSecondsRemaining,
-                            keep: controller.confirmModeChange, revert: controller.revertModeChange)
+                            keep: controller.confirmModeChange, revert: controller.revertModeChange,
+                            acceptCurrent: controller.acceptCurrentModeAfterFailure)
                     }
                     if let error = controller.errorMessage {
                         message("\(display.name) · \(error)", isError: true) {
@@ -421,16 +467,41 @@ private struct ConfirmationBanner: View {
     let seconds: Int
     let keep: () -> Void
     let revert: () -> Void
+    let acceptCurrent: () -> Void
+    @State private var acceptingCurrent = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: "timer").font(.headline).lineLimit(2)
-            HStack {
-                Text(seconds > 0 ? "Reverting in \(seconds)s" : "Revert needs attention")
-                    .font(.callout).monospacedDigit()
-                Spacer()
-                Button("Revert", action: revert)
-                Button("Keep", action: keep).buttonStyle(.borderedProminent)
+            if seconds > 0 {
+                Label(title, systemImage: "timer").font(.headline).lineLimit(2)
+                HStack {
+                    Text("Reverting in \(seconds)s").font(.callout).monospacedDigit()
+                    Spacer()
+                    Button("Revert", action: revert)
+                    Button("Keep", action: keep).buttonStyle(.borderedProminent)
+                }
+            } else {
+                Label(
+                    "Couldn’t verify the original settings", systemImage: "exclamationmark.triangle"
+                )
+                .font(.headline)
+                HStack {
+                    Button("Use current…") { acceptingCurrent = true }
+                        .confirmationDialog(
+                            "Keep the current settings instead?", isPresented: $acceptingCurrent,
+                            titleVisibility: .visible
+                        ) {
+                            Button(
+                                "Keep current settings", role: .destructive, action: acceptCurrent)
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text(
+                                "Check each screen first. This ends recovery and discards the original settings."
+                            )
+                        }
+                    Spacer()
+                    Button("Retry Revert", action: revert).buttonStyle(.borderedProminent)
+                }
             }
         }
         .padding(12)

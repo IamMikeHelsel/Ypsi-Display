@@ -26,13 +26,21 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     private let favoritesStore: DisplayFavoriteStoring
     private var controllers: [CGDirectDisplayID: ModePickerViewModel] = [:]
     private var hardwareControllers: [CGDirectDisplayID: HardwareControlStore] = [:]
-    private let hardwareTransport: any DDCTransport = AppleSiliconDDCTransport()
+    private let hardwareTransport: any DDCTransport
+    private let hardwareWrites = HardwareWriteCoordinator()
+    private var hardwareSubscription: AnyCancellable?
     private var subscriptions: [CGDirectDisplayID: AnyCancellable] = [:]
     private var monitor: DisplayMonitor?
     private var refreshTask: Task<Void, Never>?
+    private var appearanceSave: Task<Void, Never>?
     private var wakeObserver: NSObjectProtocol?
+    private var sleepObserver: NSObjectProtocol?
+    private var sleeping = false
     private var timer: Timer?
     private var pending: PendingConfiguration?
+    private let recoveryStore: PreviewRecoveryStore?
+    @Published private(set) var hasInterruptedPreview = false
+    var canRestoreInterruptedPreview: Bool { recoveryStore?.canRestore == true }
     var onShortcutPreview: (() -> Void)?
     private let hotkeys: (any DisplayHotkeyRegistering)?
     private let identifier = DisplayIdentifier()
@@ -42,6 +50,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         let identities: [CGDirectDisplayID: String]
         var originalAppearance: [CGDirectDisplayID: DisplayAppearance]
         let deadline: Date
+        var readyToKeep = false
 
         func matches(_ displays: [DisplayInfo]) -> Bool {
             displays.count == identities.count
@@ -57,11 +66,15 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         preferenceStore: WorkspacePreferenceStore? = nil,
         favoritesStore: DisplayFavoriteStoring? = nil,
         virtualDriver: NativeVirtualScreen.Type? = VirtualDisplayStore.nativeDriver,
+        hardwareTransport: any DDCTransport = AppleSiliconDDCTransport(),
         hotkeys: (any DisplayHotkeyRegistering)? = nil,
+        recoveryStore: PreviewRecoveryStore? = nil,
         enableIntegrations: Bool = true,
         loadDisplays: Bool = true
     ) {
         self.provider = provider ?? CoreGraphicsDisplayInventoryProvider()
+        self.recoveryStore = recoveryStore ?? (enableIntegrations ? .local() : nil)
+        self.hardwareTransport = hardwareTransport
         self.modes = modes ?? CoreGraphicsDisplayModeProvider()
         self.switcher = switcher ?? CoreGraphicsDisplayModeSwitcher()
         self.configurationService =
@@ -76,16 +89,39 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         self.hotkeys = hotkeys ?? (enableIntegrations ? DisplayHotkeys() : nil)
         preferences = persistence.load()
         errorMessage = persistence.loadError
+        hasInterruptedPreview = self.recoveryStore?.needsAttention == true
+        if let key = self.recoveryStore?.interruptedReconnect {
+            preferences.displays[key]?.restoreOnConnect = false
+            persist()
+        }
+        virtualDisplay.beforeCreate = { [weak self] original in
+            guard let self else { throw WorkspaceError.invalidLayout }
+            try self.beginRecovery(.virtual, original: original)
+        }
+        virtualDisplay.onRelease = { [weak self] verified in
+            guard let self else { return }
+            self.endRecovery(.virtual, verified: verified && !self.hasLivePreview)
+        }
         virtualSubscription = virtualDisplay.objectWillChange.sink { [weak self] in
+            self?.objectWillChange.send()
+        }
+        hardwareSubscription = hardwareWrites.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
         if loadDisplays { refresh() }
         if enableIntegrations {
-            monitor = DisplayMonitor(delegate: self)
+            monitor = DisplayMonitor(delegate: self) { [weak self] flags in
+                self?.observeDisplayChange(flags)
+            }
+            sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.prepareForSleep() }
+            }
             wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
             ) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.displayConfigurationChanged() }
+                MainActor.assumeIsolated { self?.didWake() }
             }
         }
         updateHotkeys()
@@ -94,7 +130,9 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     deinit {
         timer?.invalidate()
         refreshTask?.cancel()
+        appearanceSave?.cancel()
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
     }
 
     var selectedDisplay: DisplayInfo? {
@@ -102,8 +140,10 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     }
     var setups: [DisplaySetup] { preferences.setups }
     var hasPendingChange: Bool {
-        virtualDisplay.isBusy || pending != nil
-            || controllers.values.contains { $0.showingConfirmation }
+        hasInterruptedPreview || virtualDisplay.isBusy || hardwareWrites.isWriting || hasLivePreview
+    }
+    private var hasLivePreview: Bool {
+        pending != nil || controllers.values.contains { $0.showingConfirmation }
     }
 
     func controller(for display: DisplayInfo) -> ModePickerViewModel? {
@@ -113,7 +153,9 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         return controller
     }
     func hardwareController(for display: DisplayInfo) -> HardwareControlStore? {
-        guard controller(for: display) != nil else { return nil }
+        guard controller(for: display) != nil,
+            hardwareControllers[display.id]?.generation == hardwareWrites.gate.generation
+        else { return nil }
         return hardwareControllers[display.id]
     }
     func appearance(for id: CGDirectDisplayID) -> DisplayAppearance {
@@ -125,6 +167,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
 
     func canRestore(_ display: DisplayInfo) -> Bool {
         virtualDisplay.displayID == nil && hasStableIdentity(display)
+            && !isMirrored(display, in: displays)
     }
 
     private func hasStableIdentity(_ display: DisplayInfo) -> Bool {
@@ -133,11 +176,41 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     }
 
     func refresh() {
+        do {
+            try refreshInventory()
+            if errorMessage == WorkspaceError.inventoryUnavailable.localizedDescription {
+                errorMessage = nil
+            }
+        } catch {
+            // Never tear down controllers, rollback snapshots or overlays on a partial read.
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func liveInventory() throws -> [DisplayInfo] {
+        let live = try provider.validatedDisplays()
+        // ColorSync can briefly stop reporting a known UUID during a switch.
+        // A runtime ID alone cannot prove either continuity or replacement.
+        for display in live where display.settingsKey.hasPrefix("session-") {
+            let expected =
+                pending?.identities[display.id]
+                ?? controllers[display.id].flatMap {
+                    $0.showingConfirmation ? $0.display.settingsKey : nil
+                }
+            if let expected, !expected.hasPrefix("session-") {
+                throw WorkspaceError.inventoryUnavailable
+            }
+        }
+        return live
+    }
+
+    private func refreshInventory() throws {
+        let generation = hardwareWrites.gate.generation
         let previous = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.settingsKey) })
-        var live = provider.fetchDisplays()
+        var live = try liveInventory()
         if let pending, secondsRemaining > 0, !pending.matches(live) {
             recoverConfiguration()
-            live = provider.fetchDisplays()
+            live = try liveInventory()
         }
         displays = live
         let ids = Set(displays.map(\.id))
@@ -157,24 +230,46 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
                 let controller = ModePickerViewModel(
                     display: display, provider: modes,
                     switcher: switcher, favoritesStore: favoritesStore)
-                controller.isDisplayConnected = { [weak self, weak controller] in
+                controller.isDisplayConnected = { [weak self, weak controller] requireIndependent in
                     guard let self, let controller, self.controllers[display.id] === controller
                     else {
                         return false
                     }
-                    return self.provider.fetchDisplays().contains {
-                        $0.id == display.id && $0.settingsKey == display.settingsKey
+                    let current = try self.liveInventory()
+                    guard
+                        let target = current.first(where: {
+                            $0.id == display.id && $0.settingsKey == display.settingsKey
+                        })
+                    else { return false }
+                    if requireIndependent && self.isMirrored(target, in: current) {
+                        throw WorkspaceError.changedMirroring
                     }
+                    return true
                 }
                 controller.canApply = { [weak self] in
                     guard let self else { return false }
-                    return self.pending == nil && !self.virtualDisplay.isBusy
+                    return !self.hasInterruptedPreview && self.pending == nil
+                        && !self.virtualDisplay.isBusy
+                        && !self.hardwareWrites.isWriting
                         && !self.controllers.contains {
                             $0.key != display.id && $0.value.showingConfirmation
                         }
                 }
                 controller.canPersistConfirmedMode = { [weak self] in
                     self?.canRestore(display) == true
+                }
+                controller.beforeModeChange = { [weak self] original, automatic in
+                    guard let self else { throw WorkspaceError.invalidLayout }
+                    try self.beginRecovery(
+                        .mode,
+                        original: [
+                            DisplayConfiguration(
+                                displayID: display.id, mode: original,
+                                origin: .zero, identity: display.settingsKey)
+                        ], automatic: automatic)
+                }
+                controller.onModeFinished = { [weak self] verified in
+                    self?.endRecovery(.mode, verified: verified)
                 }
                 controller.previewMirroredMode = { [weak self] mode in
                     guard let self else { throw WorkspaceError.invalidLayout }
@@ -192,32 +287,62 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
                 }
                 controller.loadIfNeeded()
                 let saved = preference(for: display)
-                if saved.restoreOnConnect && canRestore(display) && !hasPendingChange {
-                    applyAppearance(saved.appearance, to: display.id)
-                    if let mode = saved.preferredMode {
-                        if isMirrored(display, in: displays) {
-                            controller.errorMessage =
-                                "Skipped the saved resolution because this display is mirrored."
-                        } else {
-                            controller.restoreConfirmedMode(mode)
+                if saved.restoreOnConnect && hasStableIdentity(display) && !hasInterruptedPreview {
+                    if hasPendingChange || virtualDisplay.displayID != nil {
+                        controller.errorMessage =
+                            "Skipped reconnect settings while another change or a virtual display was active."
+                    } else if isMirrored(display, in: displays) {
+                        controller.errorMessage =
+                            "Skipped reconnect settings because this display is mirrored."
+                    } else {
+                        if let mode = saved.preferredMode { controller.restoreConfirmedMode(mode) }
+                        if controller.showingConfirmation {
+                            preferences.displays[display.settingsKey]?.restoreOnConnect = false
+                            persist()
+                        } else if controller.errorMessage == nil {
+                            applyAppearance(saved.appearance, to: display.id)
                         }
                     }
                 }
             } else {
                 controllers[display.id]?.reload()
             }
+            if hardwareControllers[display.id]?.generation != generation {
+                hardwareControllers.removeValue(forKey: display.id)?.invalidate()
+            }
             if display.isBuiltIn || !hasStableIdentity(display) {
                 hardwareControllers.removeValue(forKey: display.id)?.invalidate()
-            } else if hardwareControllers[display.id] == nil {
+            } else if hardwareControllers[display.id] == nil,
+                hardwareWrites.gate.generation == generation
+            {
                 let hardware = HardwareControlStore(
                     target: DDCDisplayTarget(displayID: display.id, identity: display.settingsKey),
-                    transport: hardwareTransport)
+                    transport: hardwareTransport, coordinator: hardwareWrites)
+                guard hardware.generation == generation else { continue }
                 hardware.canWrite = { [weak self] in self?.hasPendingChange == false }
                 hardwareControllers[display.id] = hardware
             }
         }
         if !ids.contains(selectedDisplayID ?? 0) { selectedDisplayID = displays.first?.id }
         appearanceService.reconcile(connectedIDs: ids)
+        if !sleeping { hardwareWrites.gate.resume(ifGeneration: generation) }
+    }
+
+    nonisolated func observeDisplayChange(_ flags: CGDisplayChangeSummaryFlags) {
+        if !flags.intersection([.beginConfigurationFlag, .removeFlag, .disabledFlag]).isEmpty {
+            hardwareWrites.gate.suspend()
+        }
+    }
+
+    func prepareForSleep() {
+        hardwareWrites.gate.suspend()
+        sleeping = true
+        refreshTask?.cancel()
+    }
+
+    func didWake() {
+        sleeping = false
+        displayConfigurationChanged()
     }
 
     func displayConfigurationChanged() {
@@ -242,8 +367,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     ) {
         guard pending == nil, displays.contains(where: { $0.id == id }) else { return }
         let targets = preferences.linkAppearance ? displays : displays.filter { $0.id == id }
-        let live = provider.fetchDisplays()
-        guard
+        guard let live = try? liveInventory(),
             targets.allSatisfy({ target in
                 live.contains { $0.id == target.id && $0.settingsKey == target.settingsKey }
             })
@@ -259,7 +383,14 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
             preferences.displays[display.settingsKey, default: DisplayPreference()].appearance =
                 value.normalized
         }
-        persist()
+        // Draw each frame immediately, but avoid encoding the setup library
+        // on the main thread for every slider event.
+        appearanceSave?.cancel()
+        appearanceSave = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.persist()
+        }
     }
 
     private func applyAppearance(_ value: DisplayAppearance, to id: CGDirectDisplayID) {
@@ -277,9 +408,9 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
             errorMessage = WorkspaceError.pendingChange.localizedDescription
             return
         }
-        guard canRestore(display),
-            provider.fetchDisplays().filter({ $0.settingsKey == display.settingsKey }).map(\.id)
-                == [display.id]
+        guard canRestore(display), let live = try? liveInventory(),
+            live.filter({ $0.settingsKey == display.settingsKey }).map(\.id) == [display.id],
+            !isMirrored(display, in: live)
         else {
             errorMessage = "The connected display changed. Refresh before saving its settings."
             return
@@ -299,9 +430,13 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     }
 
     func resetAppearance() {
+        preferences.appearanceResetForSnapshot = recoveryStore?.snapshotID
         // A later retry of a failed layout rollback must respect an explicit reset.
         pending?.originalAppearance.removeAll()
         if pending != nil { revertConfiguration() }
+        for controller in controllers.values where controller.showingConfirmation {
+            controller.revertModeChange()
+        }
         appearanceService.reset()
         appearances.removeAll()
         for key in Array(preferences.displays.keys) {
@@ -324,7 +459,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         guard !hasPendingChange else { throw WorkspaceError.pendingChange }
         guard virtualDisplay.displayID == nil else { throw VirtualDisplayError.transientSetup }
         let title = try DisplaySetup.title(name)
-        if let unknown = displays.first(where: { !canRestore($0) }) {
+        if let unknown = displays.first(where: { !hasStableIdentity($0) }) {
             throw WorkspaceError.unstableIdentity(unknown.name)
         }
         let snapshot = try currentConfiguration()
@@ -405,6 +540,8 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         var updated = preferences
         updated.setups = result
         try preferenceStore.save(updated)
+        appearanceSave?.cancel()
+        appearanceSave = nil
         let slots = DisplayHotkeys.Action.setupKeys.count
         let changedSlots = min(slots, setups.count) != min(slots, result.count)
         preferences = updated
@@ -425,7 +562,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
                 else {
                     throw WorkspaceError.missingDisplay(saved.name)
                 }
-                guard let mode = modes.fetchModes(for: display.id).first(where: saved.mode.matches)
+                guard let mode = saved.mode.resolve(in: modes.fetchModes(for: display.id))
                 else {
                     throw WorkspaceError.missingMode(saved.name)
                 }
@@ -481,11 +618,13 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     }
 
     private func isMirrored(_ display: DisplayInfo, in live: [DisplayInfo]) -> Bool {
-        display.mirrorSourceID != 0 || live.contains { $0.mirrorSourceID == display.id }
+        live.contains {
+            ($0.id == display.id && $0.mirrorSourceID != 0) || $0.mirrorSourceID == display.id
+        }
     }
 
     private func previewMirroredMode(_ mode: DisplayMode, on display: DisplayInfo) throws -> Bool {
-        let live = provider.fetchDisplays()
+        let live = try liveInventory()
         guard
             let target = live.first(where: {
                 $0.id == display.id && $0.settingsKey == display.settingsKey
@@ -504,7 +643,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     }
 
     private func currentConfiguration() throws -> [DisplayConfiguration] {
-        let live = provider.fetchDisplays()
+        let live = try liveInventory()
         guard !live.isEmpty, live.count == displays.count,
             Set(live.map(\.settingsKey)).count == live.count,
             live.allSatisfy({ screen in
@@ -521,6 +660,60 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         }
     }
 
+    private func beginRecovery(
+        _ scope: PreviewRecoveryStore.Scope,
+        original: [DisplayConfiguration], automatic: Bool = false
+    ) throws {
+        guard let recoveryStore else { return }
+        do {
+            try recoveryStore.begin(
+                scope, original: original, displays: displays, appearances: appearances,
+                virtualID: virtualDisplay.displayID, automatic: automatic)
+        } catch let error as WorkspaceError {
+            throw error
+        } catch {
+            throw WorkspaceError.recoveryUnavailable
+        }
+    }
+
+    private func endRecovery(_ scope: PreviewRecoveryStore.Scope, verified: Bool = true) {
+        guard let recoveryStore else { return }
+        do { try recoveryStore.finish(scope, verified: verified) } catch {
+            errorMessage = error.localizedDescription
+        }
+        // If the temporary desktop disappears mid-preview, let the live
+        // rollback finish before showing the separate recovery prompt.
+        hasInterruptedPreview =
+            recoveryStore.needsAttention && !(scope == .virtual && hasLivePreview)
+    }
+
+    func restoreInterruptedPreview() {
+        guard hasInterruptedPreview, let recoveryStore, !sleeping else { return }
+        perform {
+            // Refresh while the recovery flag still suppresses all automatic reconnect writes.
+            try refreshInventory()
+            try recoveryStore.restore(
+                provider: provider, modes: modes, switcher: switcher,
+                configuration: configurationService
+            ) { original, id in
+                let reset = preferences.appearanceResetForSnapshot == recoveryStore.snapshotID
+                applyAppearance(reset ? DisplayAppearance() : original, to: id)
+            }
+            hasInterruptedPreview = false
+            refresh()
+            statusMessage = "Original display settings restored."
+        }
+    }
+
+    func discardInterruptedPreview() {
+        guard hasInterruptedPreview, let recoveryStore else { return }
+        perform {
+            try recoveryStore.discard()
+            hasInterruptedPreview = false
+            statusMessage = "Recovery copy discarded. Current settings kept."
+        }
+    }
+
     private func preview(
         _ proposed: [DisplayConfiguration], appearance: [CGDirectDisplayID: DisplayAppearance],
         name: String
@@ -529,7 +722,17 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         let original = try currentConfiguration()
         try DisplayLayout.validate(original)
         try DisplayLayout.validate(proposed)
-        try configurationService.apply(proposed)
+        try beginRecovery(.layout, original: original)
+        do {
+            try configurationService.apply(proposed)
+        } catch {
+            let live = (try? liveInventory()) ?? []
+            let unchanged = original.allSatisfy { entry in
+                live.contains { entry.matches($0, mode: modes.currentMode(for: $0.id)) }
+            }
+            endRecovery(.layout, verified: unchanged)
+            throw error
+        }
         pending = PendingConfiguration(
             original: original,
             identities: Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.settingsKey) }),
@@ -542,18 +745,19 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         }
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
-        refresh()
+        try refreshInventory()
         // A transaction can trigger hotplug before it returns. Reconcile the live
         // identities before applying any of the proposed software overlays.
         guard let pending, pending.matches(displays) else { return }
         for display in displays {
             applyAppearance(appearance[display.id] ?? DisplayAppearance(), to: display.id)
         }
+        self.pending?.readyToKeep = true
     }
 
     func confirmConfiguration() {
         guard let pending else { return }
-        guard pending.matches(displays) else {
+        guard pending.readyToKeep, pending.matches(displays) else {
             errorMessage = "The displays changed during the preview. Revert to finish recovery."
             return
         }
@@ -565,7 +769,8 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         for current in actual {
             guard let identity = pending.identities[current.displayID],
                 let display = displays.first(where: { $0.id == current.displayID }),
-                canRestore(display)
+                canRestore(display), current.mirrorSourceID == 0,
+                !actual.contains(where: { $0.mirrorSourceID == current.displayID })
             else { continue }
             preferences.displays[identity, default: DisplayPreference()].preferredMode =
                 SavedDisplayMode(current.mode)
@@ -585,12 +790,27 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         if pending == nil { refresh() }
     }
 
+    /// A separate, explicitly confirmed escape after a failed rollback.
+    /// Never save a partially restored layout as a reconnect preference.
+    func acceptCurrentLayoutAfterFailure() {
+        guard pending != nil, secondsRemaining == 0 else { return }
+        perform {
+            try DisplayLayout.validate(currentConfiguration())
+            finishPreview()
+            refresh()
+            statusMessage = "Current layout kept for this session."
+        }
+    }
+
     private func recoverConfiguration() {
         guard let pending else { return }
         timer?.invalidate()
         timer = nil
         secondsRemaining = 0
-        let live = provider.fetchDisplays()
+        guard let live = try? liveInventory() else {
+            errorMessage = "Could not restore the display setup. Refresh and try Revert again."
+            return
+        }
         let connected = Set(
             live.filter { pending.identities[$0.id] == $0.settingsKey }.map(\.id))
         var original = pending.original.filter { connected.contains($0.displayID) }
@@ -611,7 +831,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
                 }
                 try DisplayLayout.validate(original)
                 try configurationService.apply(original)
-                let observed = provider.fetchDisplays()
+                let observed = try liveInventory()
                 for entry in original {
                     guard let screen = observed.first(where: { $0.id == entry.displayID }),
                         entry.matches(screen, mode: modes.currentMode(for: entry.displayID))
@@ -621,7 +841,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
             for id in connected {
                 applyAppearance(pending.originalAppearance[id] ?? DisplayAppearance(), to: id)
             }
-            finishPreview()
+            finishPreview(verified: original.count == pending.original.count)
             errorMessage = nil
             statusMessage =
                 original.count == pending.original.count
@@ -639,7 +859,8 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         if secondsRemaining == 0 { revertConfiguration() }
     }
 
-    private func finishPreview() {
+    private func finishPreview(verified: Bool = true) {
+        endRecovery(.layout, verified: verified)
         timer?.invalidate()
         timer = nil
         pending = nil
@@ -766,6 +987,10 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     func identifyDisplays() { identifier.show(displays) }
 
     func prepareForTermination() -> Bool {
+        guard !hardwareWrites.isWriting else {
+            errorMessage = "Wait for the monitor change to finish, then quit again."
+            return false
+        }
         if pending != nil { recoverConfiguration() }
         guard pending == nil else { return false }
         for controller in controllers.values where controller.showingConfirmation {
@@ -793,6 +1018,7 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     func shutdown() {
         refreshTask?.cancel()
         _ = prepareForTermination()
+        if appearanceSave != nil { persist() }
         for controller in hardwareControllers.values { controller.invalidate() }
         appearanceService.reset()
         hotkeys?.stop()
@@ -800,6 +1026,8 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
     }
 
     private func persist() {
+        appearanceSave?.cancel()
+        appearanceSave = nil
         do { try preferenceStore.save(preferences) } catch {
             errorMessage = "Could not save preferences: \(error.localizedDescription)"
         }

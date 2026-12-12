@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 
 @testable import Ypsi
@@ -23,6 +24,29 @@ final class HardwareControlTests: XCTestCase {
         }
         XCTAssertThrowsError(try DDCPacket.decode(Array(fixture.prefix(9)), for: .brightness))
         XCTAssertThrowsError(try DDCPacket.decode(fixture, for: .contrast))
+    }
+
+    func test_ValidChecksumsCannotMakeMomentaryOrReservedControlsWritable() {
+        for (type, error): (UInt8, DDCError) in [(1, .unsupportedControl), (255, .invalidReply)] {
+            let fixture: [UInt8] = [0x6e, 0x88, 2, 0, 0x10, type, 0, 100, 0, 100, 0xa4 ^ type]
+            XCTAssertThrowsError(try DDCPacket.decode(fixture, for: .brightness)) {
+                XCTAssertEqual($0 as? DDCError, error)
+            }
+        }
+    }
+
+    func test_IncompleteRegistryScanCannotProveASingleEndpoint() throws {
+        XCTAssertEqual(try AppleSiliconDDCTransport.uniqueEndpoint([42], iteratorValid: true), 42)
+        for (endpoints, valid, error): ([Int], Bool, DDCError) in [
+            ([42], false, .displayChanged), ([], true, .unavailable),
+            ([41, 42], true, .ambiguousConnection),
+        ] {
+            XCTAssertThrowsError(
+                try AppleSiliconDDCTransport.uniqueEndpoint(endpoints, iteratorValid: valid)
+            ) {
+                XCTAssertEqual($0 as? DDCError, error)
+            }
+        }
     }
 
     func test_PreserveFullWidthInputValues() throws {
@@ -220,7 +244,8 @@ final class HardwareControlTests: XCTestCase {
             _ = try await transport.write(
                 .brightness, value: 50,
                 expected: DDCReading(current: 100, maximum: 100),
-                target: DDCDisplayTarget(displayID: .max, identity: "disconnected"))
+                target: DDCDisplayTarget(displayID: .max, identity: "disconnected"),
+                permit: HardwareWritePermit())
             XCTFail("A disconnected target must reject the write")
         } catch {
             #if arch(arm64)
@@ -254,6 +279,314 @@ final class HardwareControlTests: XCTestCase {
         XCTAssertTrue(store.readings.isEmpty)
         XCTAssertFalse(store.isBusy)
     }
+
+    func test_RevokedWriteCannotRunAfterSameMonitorReturns() async {
+        let started = expectation(description: "Paused before first Set")
+        let gate = DispatchSemaphore(value: 0)
+        let bus = SimulatedBus(prepare: { _ in
+            started.fulfill()
+            _ = gate.wait(timeout: .now() + 5)
+        })
+        let transport = AppleSiliconDDCTransport { _ in bus }
+        let coordinator = HardwareWriteCoordinator()
+        let original = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        await original.refresh()
+        let operation = Task { await original.setFraction(0.5, for: .brightness) }
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertTrue(coordinator.isWriting)
+        original.invalidate()
+        let replacement = HardwareControlStore(
+            target: target, transport: FakeDDCTransport(), coordinator: coordinator)
+        await replacement.refresh()
+        await replacement.setFraction(0.5, for: .brightness)
+        XCTAssertEqual(replacement.readings[.brightness]?.current, 100)
+        XCTAssertTrue(coordinator.isWriting)
+        gate.signal()
+        await operation.value
+        XCTAssertFalse(coordinator.isWriting)
+        XCTAssertTrue(bus.packets.isEmpty)
+        XCTAssertTrue(original.readings.isEmpty)
+        await replacement.setFraction(0.5, for: .brightness)
+        XCTAssertEqual(replacement.readings[.brightness]?.current, 50)
+    }
+
+    func test_TaskCancellationAfterFreshReadRevokesConfirmedInput() async throws {
+        let started = expectation(description: "About to change input")
+        let gate = DispatchSemaphore(value: 0)
+        let bus = SimulatedBus(prepare: { _ in
+            started.fulfill()
+            _ = gate.wait(timeout: .now() + 5)
+        })
+        let store = HardwareControlStore(
+            target: target, transport: AppleSiliconDDCTransport { _ in bus })
+        await store.refresh()
+        let change = try XCTUnwrap(store.inputChange(for: "0x1B"))
+        let operation = Task { await store.setInput(change) }
+        await fulfillment(of: [started], timeout: 2)
+        operation.cancel()
+        gate.signal()
+        await operation.value
+        XCTAssertTrue(bus.packets.isEmpty)
+        XCTAssertFalse(store.isBusy)
+        XCTAssertEqual(store.readings[.input]?.current, 100)
+        XCTAssertNil(store.message)
+    }
+
+    func test_ExpiredOrRevokedRequestsCannotOpenAConnection() async {
+        let expired = HardwareWritePermit(expires: .now.advanced(by: .seconds(-1)))
+        let revoked = HardwareWritePermit()
+        revoked.revoke()
+        let transport = AppleSiliconDDCTransport { _ in
+            XCTFail("Discard stale requests before acquiring an endpoint")
+            return SimulatedBus()
+        }
+        for permit in [expired, revoked] {
+            do {
+                _ = try await transport.write(
+                    .input, value: 0x10, expected: DDCReading(current: 0x11, maximum: 0),
+                    target: target, permit: permit)
+                XCTFail("An old request must fail")
+            } catch {
+                if permit === expired {
+                    XCTAssertEqual(error as? DDCError, .timedOut)
+                } else {
+                    XCTAssertTrue(error is CancellationError)
+                }
+            }
+        }
+    }
+
+    func test_BackgroundDisplayCallbackRevokesWriteBeforeMainActorRefresh() async throws {
+        let coordinator = HardwareWriteCoordinator()
+        let gate = coordinator.gate
+        let initial = gate.generation
+        let bus = SimulatedBus(prepare: { _ in gate.suspend() })
+        let store = HardwareControlStore(
+            target: target, transport: AppleSiliconDDCTransport { _ in bus },
+            coordinator: coordinator)
+        await store.refresh()
+        let change = try XCTUnwrap(store.inputChange(for: "0x1B"))
+        await store.setInput(change)
+        XCTAssertNotEqual(initial, gate.generation)
+        XCTAssertTrue(bus.packets.isEmpty)
+        XCTAssertFalse(coordinator.isWriting)
+    }
+
+    func test_StaleRefreshAndOldStoreCannotReopenWriteGate() async {
+        let coordinator = HardwareWriteCoordinator()
+        let gate = coordinator.gate
+        let transport = FakeDDCTransport()
+        let original = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        await original.refresh()
+        gate.suspend()
+        let previous = gate.generation
+        gate.suspend()
+        let current = gate.generation
+        let replacement = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        await replacement.refresh()
+        XCTAssertFalse(gate.resume(ifGeneration: previous))
+        await replacement.setFraction(0.7, for: .volume)
+        XCTAssertEqual(replacement.message, DDCError.displayChanged.localizedDescription)
+        XCTAssertTrue(gate.resume(ifGeneration: current))
+        await original.setFraction(0.6, for: .volume)
+        XCTAssertEqual(original.message, DDCError.displayChanged.localizedDescription)
+        await replacement.setFraction(0.5, for: .volume)
+        let writes = await transport.writes
+        XCTAssertEqual(writes, [50])
+        XCTAssertFalse(coordinator.isWriting)
+    }
+
+    func test_InputConfirmationCannotCrossReconnectOfSameTarget() async throws {
+        let coordinator = HardwareWriteCoordinator()
+        let transport = FakeDDCTransport()
+        let original = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        await original.refresh()
+        let oldChange = try XCTUnwrap(original.inputChange(for: "0x1B"))
+        coordinator.gate.suspend()
+        original.invalidate()
+        let replacement = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        coordinator.gate.resume(ifGeneration: replacement.generation)
+        await replacement.refresh()
+        await replacement.setInput(oldChange)
+        XCTAssertEqual(replacement.message, DDCError.displayChanged.localizedDescription)
+        let newChange = try XCTUnwrap(replacement.inputChange(for: "0x11"))
+        await replacement.setInput(newChange)
+        let writes = await transport.writes
+        XCTAssertEqual(writes, [0x11])
+    }
+
+    func test_QueuedWriteTimeoutDoesNotStartAfterBlockedProbeReturns() async throws {
+        let started = expectation(description: "Simulated driver stalled on another probe")
+        let gate = DispatchSemaphore(value: 0)
+        let bus = SimulatedBus(read: { count in
+            if count == 1 {
+                started.fulfill()
+                _ = gate.wait(timeout: .now() + 5)
+            }
+            return DDCReading(current: 100, maximum: 100)
+        })
+        let transport = AppleSiliconDDCTransport(timeout: .milliseconds(250)) { _ in bus }
+        let probe = Task { try await transport.read(.brightness, target: target) }
+        await fulfillment(of: [started], timeout: 2)
+        do {
+            _ = try await transport.write(
+                .volume, value: 80, expected: DDCReading(current: 100, maximum: 100),
+                target: target, permit: HardwareWritePermit())
+            XCTFail("The queued command must time out")
+        } catch {
+            XCTAssertEqual(error as? DDCError, .timedOut)
+        }
+        gate.signal()
+        _ = try? await probe.value
+        _ = try await transport.read(.brightness, target: target)
+        XCTAssertTrue(bus.packets.isEmpty)
+        XCTAssertEqual(bus.readCount, 2)
+    }
+
+    func test_FailedRepeatVerifiesTheFirstChangeBeforeReportingSuccess() async throws {
+        let bus = SimulatedBus(
+            read: { count in DDCReading(current: count == 1 ? 100 : 49, maximum: 100) },
+            transfer: { count in if count == 2 { throw DDCError.transport(-1) } })
+        let result = try await AppleSiliconDDCTransport { _ in bus }.write(
+            .volume, value: 50, expected: DDCReading(current: 100, maximum: 100),
+            target: target, permit: HardwareWritePermit())
+        XCTAssertEqual(result.current, 49)
+        XCTAssertEqual(bus.packets, Array(repeating: DDCPacket.write(.volume, value: 50), count: 2))
+    }
+
+    func test_FirstSetFollowedByDisconnectDoesNotTouchReplacement() async {
+        let bus = SimulatedBus(
+            prepare: { count in if count == 2 { throw DDCError.displayChanged } })
+        let store = HardwareControlStore(
+            target: target, transport: AppleSiliconDDCTransport { _ in bus })
+        await store.refresh()
+        await store.setFraction(0.5, for: .brightness)
+        XCTAssertEqual(bus.packets.count, 1)
+        XCTAssertEqual(bus.readCount, 5)
+        XCTAssertNil(store.readings[.brightness])
+        XCTAssertEqual(store.message, DDCError.readbackUnavailable.localizedDescription)
+    }
+
+    func test_CancelAfterFirstSetSkipsTheRepeatAndStillReadsBack() async throws {
+        let permit = HardwareWritePermit()
+        let bus = SimulatedBus(
+            read: { count in DDCReading(current: count == 1 ? 100 : 51, maximum: 100) },
+            transfer: { _ in permit.revoke() })
+        let result = try await AppleSiliconDDCTransport { _ in bus }.write(
+            .contrast, value: 50, expected: DDCReading(current: 100, maximum: 100),
+            target: target, permit: permit)
+        XCTAssertEqual(result.current, 51)
+        XCTAssertEqual(bus.packets.count, 1)
+    }
+
+    func test_InputNeverRepeatsEvenWhenReadbackIsLost() async {
+        let bus = SimulatedBus(read: { count in
+            if count > 1 { throw DDCError.displayChanged }
+            return DDCReading(current: 0x1b, maximum: 0)
+        })
+        do {
+            _ = try await AppleSiliconDDCTransport { _ in bus }.write(
+                .input, value: 0x11, expected: DDCReading(current: 0x1b, maximum: 0),
+                target: target, permit: HardwareWritePermit())
+            XCTFail("A lost connection cannot verify a changed input")
+        } catch {
+            XCTAssertEqual(error as? DDCError, .readbackUnavailable)
+        }
+        XCTAssertEqual(bus.packets, [DDCPacket.write(.input, value: 0x11)])
+    }
+
+    func test_BlockedPreflightExpiresWithoutSendingALateSet() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let bus = SimulatedBus(prepare: { _ in _ = gate.wait(timeout: .now() + 5) })
+        let transport = AppleSiliconDDCTransport(timeout: .milliseconds(150)) { _ in bus }
+        do {
+            _ = try await transport.write(
+                .volume, value: 20, expected: DDCReading(current: 100, maximum: 100),
+                target: target, permit: HardwareWritePermit())
+            XCTFail("Blocked write should time out")
+        } catch {
+            XCTAssertEqual(error as? DDCError, .timedOut)
+        }
+        gate.signal()
+        // Drain the same serial queue so a delayed write would be observed.
+        _ = try await transport.read(.volume, target: target)
+        XCTAssertTrue(bus.packets.isEmpty)
+    }
+
+    func test_BlockedSetReportsUncertainStateAndNeverRepeats() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let bus = SimulatedBus(transfer: { _ in _ = gate.wait(timeout: .now() + 5) })
+        let transport = AppleSiliconDDCTransport(timeout: .milliseconds(150)) { _ in bus }
+        do {
+            _ = try await transport.write(
+                .contrast, value: 30, expected: DDCReading(current: 100, maximum: 100),
+                target: target, permit: HardwareWritePermit())
+            XCTFail("A blocked Set cannot be reported as successful")
+        } catch {
+            XCTAssertEqual(error as? DDCError, .readbackUnavailable)
+        }
+        gate.signal()
+        _ = try await transport.read(.brightness, target: target)
+        XCTAssertEqual(bus.packets.count, 1)
+    }
+}
+
+/// Exercises the serial queue, cancellation and wire sequence without opening
+/// any IOKit connection. The hooks run on the transport's dispatch queue.
+private final class SimulatedBus: DDCConnection, Sendable {
+    typealias Hook = @Sendable (Int) throws -> Void
+    private let reads = Mutex(0)
+    private let preparations = Mutex(0)
+    private let writes = Mutex<[[UInt8]]>([])
+    private let onRead: @Sendable (Int) throws -> DDCReading
+    private let onPrepare: Hook
+    private let onTransfer: Hook
+
+    init(
+        read: @escaping @Sendable (Int) throws -> DDCReading = { _ in
+            DDCReading(current: 100, maximum: 100)
+        },
+        prepare: @escaping Hook = { _ in },
+        transfer: @escaping Hook = { _ in }
+    ) {
+        onRead = read
+        onPrepare = prepare
+        onTransfer = transfer
+    }
+
+    var packets: [[UInt8]] { writes.withLock { $0 } }
+    var readCount: Int { reads.withLock { $0 } }
+
+    func read(_ control: DDCControl) throws -> DDCReading {
+        try onRead(
+            reads.withLock {
+                $0 += 1
+                return $0
+            })
+    }
+
+    func prepareTransfer() throws {
+        try onPrepare(
+            preparations.withLock {
+                $0 += 1
+                return $0
+            })
+    }
+
+    func transfer(_ bytes: [UInt8]) throws {
+        try onTransfer(
+            writes.withLock {
+                $0.append(bytes)
+                return $0.count
+            })
+    }
+
+    func waitForMonitor() {}
 }
 
 private actor FakeDDCTransport: DDCTransport {
@@ -289,11 +622,15 @@ private actor FakeDDCTransport: DDCTransport {
         return reading
     }
 
-    func write(_ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget)
+    func write(
+        _ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget,
+        permit: HardwareWritePermit
+    )
         async throws
         -> DDCReading
     {
         try reading.validateWrite(value, for: control, expected: expected)
+        try permit.beginTransfer()
         writes.append(value)
         if let failure { throw failure }
         return DDCReading(current: observed ?? value, maximum: observedMaximum ?? reading.maximum)

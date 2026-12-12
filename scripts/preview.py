@@ -164,7 +164,13 @@ def github(path, payload=None):
 
 
 def remote_matches(tag, tag_object, commit):
-    remote = github("git/ref/tags/" + tag)["object"]
+    # WatchPaths fires when the tag is created locally, often before the push.
+    # The matching-refs API returns [] for a missing tag and can also return
+    # longer tags with the same prefix. Only accept an exact match.
+    refs = github("git/matching-refs/tags/" + tag)
+    remote = next((r["object"] for r in refs if r["ref"] == "refs/tags/" + tag), None)
+    if remote is None:
+        return False
     require(
         remote["type"] == "tag" and remote["sha"] == tag_object,
         "Remote tag differs or is lightweight",
@@ -174,6 +180,7 @@ def remote_matches(tag, tag_object, commit):
         target["type"] == "commit" and target["sha"] == commit, "Tag is not on the verified commit"
     )
     require(github("git/ref/heads/testing")["object"]["sha"] == commit, "Public testing moved")
+    return True
 
 
 def source_digest(repo, tag, commit):
@@ -230,7 +237,8 @@ def publish(repo, receipt):
     object_id = git(repo, "rev-parse", tag_ref)
     planned, build, summary = metadata(repo, commit)
     require(planned == tag, "Tag does not match the reviewed preview")
-    remote_matches(tag, object_id, commit)
+    if not remote_matches(tag, object_id, commit):
+        return
     releases = github("releases?per_page=100")
     existing = next((r for r in releases if r["tag_name"] == tag), None)
     if existing:
@@ -253,7 +261,7 @@ def publish(repo, receipt):
         f"[Report a problem]({URL}/issues)\n\n"
         f"Verified [source archive]({URL}/archive/refs/tags/{tag}.tar.gz) at `{commit}`\n\nSHA-256 `{digest}`"
     )
-    remote_matches(tag, object_id, commit)
+    require(remote_matches(tag, object_id, commit), "Remote tag disappeared during verification")
     release = github(
         "releases",
         {

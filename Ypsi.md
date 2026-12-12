@@ -5,6 +5,7 @@ and [compatibility guide](docs/compatibility.md).
 
 | Implemented feature | Source and tests |
 |---|---|
+| Quick controls and [interrupted preview recovery](Ypsi/Ypsi/Features/DisplayWorkspace/PreviewRecoveryStore.swift) | [Initial release review](docs/initial-review.md) |
 | Version and build in Settings, automatic source previews | [Release channels](docs/release-channels.md), [publisher and tests](scripts/README.md) |
 | Offline license and hardware warnings | [Hardware notice spec](docs/hardware-notice-spec.md), [EULA](EULA.txt) and [MIT license](LICENSE) |
 | Inventory and mode selection | [App models](Ypsi/Ypsi/README.md), [native tests](Ypsi/YpsiTests/README.md) |

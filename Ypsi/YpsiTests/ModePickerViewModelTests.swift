@@ -5,6 +5,26 @@ import XCTest
 
 @MainActor
 final class ModePickerViewModelTests: XCTestCase {
+    func test_QuickSizesKeepNearbyAndStarredChoicesWithoutHidingFullList() {
+        let display = sampleDisplay()
+        let modes = (10...20).map { scale in
+            let size = CGSize(width: 160 * scale, height: 90 * scale)
+            return DisplayMode(
+                displayID: display.id, pointSize: size, pixelSize: size,
+                refreshRate: 60, isHiDPI: false)
+        }
+        let model = ModePickerViewModel(
+            display: display, provider: StubModeProvider(modes: modes, currentMode: modes[5]),
+            switcher: StubSwitcher(), favoritesStore: StubFavoritesStore())
+        model.loadIfNeeded()
+        model.toggleFavorite(mode: modes[0])
+        let choices = model.quickChoices.map(\.id)
+        XCTAssertEqual(choices.count, 6)
+        for index in [0, 4, 6] { XCTAssertTrue(choices.contains(modes[index].id)) }
+        XCTAssertFalse(choices.contains(modes[5].id))
+        XCTAssertEqual(model.allModes.count, 11)
+    }
+
     func test_ScaleAndMatchPreserveShapeButAllResolutionsKeepsOtherTimings() {
         let display = sampleDisplay()
         var modes = sampleModes(for: display.id)

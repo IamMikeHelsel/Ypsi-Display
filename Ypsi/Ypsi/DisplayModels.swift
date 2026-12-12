@@ -73,4 +73,15 @@ protocol DisplayInventoryProviding {
     ///
     /// - Returns: An array of `DisplayInfo` objects representing connected displays.
     func fetchDisplays() -> [DisplayInfo]
+
+    /// Distinguish a verified disconnect from an incomplete snapshot during a mode switch or wake.
+    func validatedDisplays() throws -> [DisplayInfo]
+}
+
+extension DisplayInventoryProviding {
+    func validatedDisplays() throws -> [DisplayInfo] {
+        let live = fetchDisplays()
+        guard !live.isEmpty else { throw WorkspaceError.inventoryUnavailable }
+        return live
+    }
 }

@@ -70,6 +70,16 @@ class NoticeTests(unittest.TestCase):
 
 
 class PackageTests(unittest.TestCase):
+    def test_reject_old_build_or_inconsistent_project_settings(self):
+        project = "MARKETING_VERSION = 1.1.0;\nCURRENT_PROJECT_VERSION = 5;\n"
+        info = dict(CFBundleShortVersionString="1.1.0", CFBundleVersion="5")
+        package.verify_project_version(info, project)
+        for other in ["4", "05", None]:
+            with self.subTest(build=other), self.assertRaisesRegex(ValueError, "CFBundleVersion"):
+                package.verify_project_version(dict(info, CFBundleVersion=other), project)
+        with self.assertRaises(ValueError):
+            package.verify_project_version(info, project + "CURRENT_PROJECT_VERSION = 4;")
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

@@ -17,13 +17,18 @@ final class CoreGraphicsDisplayInventoryProvider: DisplayInventoryProviding {
     ///
     /// - Returns: An array of `DisplayInfo` objects representing the connected displays.
     func fetchDisplays() -> [DisplayInfo] {
-        let maxDisplays: UInt32 = 16
+        (try? validatedDisplays()) ?? []
+    }
+
+    func validatedDisplays() throws -> [DisplayInfo] {
+        // Reserve a slot past the supported limit to detect a truncated inventory.
+        let maxDisplays: UInt32 = 17
         var activeDisplays = [CGDirectDisplayID](repeating: 0, count: Int(maxDisplays))
         var displayCount: UInt32 = 0
 
         let error = CGGetOnlineDisplayList(maxDisplays, &activeDisplays, &displayCount)
-        guard error == .success else {
-            return []
+        guard error == .success, displayCount > 0, displayCount < maxDisplays else {
+            throw WorkspaceError.inventoryUnavailable
         }
 
         prune(displays: &activeDisplays, count: displayCount)
@@ -31,9 +36,10 @@ final class CoreGraphicsDisplayInventoryProvider: DisplayInventoryProviding {
         let screens = NSScreen.screens
         let screenNumberKey = NSDeviceDescriptionKey("NSScreenNumber")
 
-        return activeDisplays.compactMap { displayID -> DisplayInfo? in
-            guard let mode = CGDisplayCopyDisplayMode(displayID) else {
-                return nil
+        return try activeDisplays.map { displayID -> DisplayInfo in
+            guard let mode = CGDisplayCopyDisplayMode(displayID), mode.width > 0, mode.height > 0
+            else {
+                throw WorkspaceError.inventoryUnavailable
             }
 
             let pixelSize = CGSize(width: mode.pixelWidth, height: mode.pixelHeight)

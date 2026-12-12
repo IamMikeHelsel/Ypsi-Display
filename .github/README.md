@@ -13,11 +13,13 @@ account, analytics or paid features.
 
 <!-- latest-preview -->
 
-**[Ypsi 1.1.0 preview 3](https://github.com/IamMikeHelsel/Ypsi-Display/releases/tag/source-1.1.0-preview.3)** · **Build 4** · [Source code](https://github.com/IamMikeHelsel/Ypsi-Display/tree/source-1.1.0-preview.3)
+**[Ypsi 1.1.0 preview 4](https://github.com/IamMikeHelsel/Ypsi-Display/releases/tag/source-1.1.0-preview.4)** · **Build 5** · [Source code](https://github.com/IamMikeHelsel/Ypsi-Display/tree/source-1.1.0-preview.4)
 
-Settings now shows the installed version and build number, with a link to release history. The website adds copyable Homebrew commands and a first-run guide.
+The menu now shows nearby and starred sizes first. Ypsi saves the original settings before a preview and offers Restore after an unexpected quit. Monitor changes pause during previews, and failed rollbacks keep a recovery copy.
 
 <!-- /latest-preview -->
+
+[Initial code review and remaining checks](../docs/initial-review.md) · [Recover an interrupted change](../docs/quickstart.md#recover-an-interrupted-change)
 
 You’ll need **macOS 26 or later**, **full Xcode 26 or later** and
 [Homebrew](https://brew.sh/). Command Line Tools alone won’t work. Homebrew
@@ -46,7 +48,7 @@ ypsi
    choose **Reset all** to clear dimming and warmth on every screen.
 2. Choose **Open workspace** and select a display. Move the resolution slider
    toward **Larger text**. Choose **Keep** within 15 seconds or let Ypsi try
-   to restore the previous mode. If that fails, choose **Revert** again.
+   to restore the previous mode. If that fails, choose **Retry Revert**.
 3. Use **Setups** to save the arrangement, modes and appearance of your desk.
    For a presentation, create a temporary **Virtual display** and share just
    that screen.

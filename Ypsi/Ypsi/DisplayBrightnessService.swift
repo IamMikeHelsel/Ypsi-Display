@@ -72,18 +72,28 @@ final class SoftwareBrightnessManager: DisplayAppearanceManaging {
     }
 }
 
-private final class AppearancePanel: NSPanel, DisplayOverlay {
-    convenience init(frame: NSRect) {
+extension NSPanel {
+    convenience init(displayOverlayFrame frame: NSRect) {
         self.init(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
         isReleasedWhenClosed = false
+        // Overlays belong to the display even when Ypsi is inactive or hidden.
+        hidesOnDeactivate = false
+        canHide = false
         ignoresMouseEvents = true
         isOpaque = false
-        hasShadow = false
         backgroundColor = .clear
+        collectionBehavior = [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary]
+    }
+}
+
+final class AppearancePanel: NSPanel, DisplayOverlay {
+    convenience init(frame: NSRect) {
+        self.init(displayOverlayFrame: frame)
+        hasShadow = false
         level = .screenSaver
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        collectionBehavior.insert(.stationary)
         contentView = AppearanceOverlayView()
     }
 

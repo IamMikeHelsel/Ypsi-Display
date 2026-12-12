@@ -18,6 +18,9 @@ was ignored. A failed readback removes that control until the next refresh.
 
 The transport refuses ambiguous external displays with a shared UUID or identical
 vendor, model and serial fields. A stale value or range also cancels the request.
+Display changes and sleep invalidate queued writes. The three-second deadline
+bounds each transport wait. It cannot retract an operation already in the driver.
+If a write may have taken effect, check the physical monitor before retrying.
 Input codes retain all 16 bits. Confirmation binds the selected monitor and both
 codes. Ypsi sends a single input change because it can interrupt the connection.
 Use the monitor's buttons to return if necessary. Input switching still requires

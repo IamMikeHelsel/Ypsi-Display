@@ -9,6 +9,7 @@ Start with compatibility and the quick start before building a local copy.
 | [quickstart.md](quickstart.md) | Using the workspace, preview controls and recovery |
 | [building.md](building.md) | Building locally and validating a release |
 | [architecture.md](architecture.md) | Controllers, display services and persistence |
+| [initial-review.md](initial-review.md) | Initial release acceptance, code review and limitations |
 | [release-channels.md](release-channels.md) | Development, preview and stable distribution |
 | [hardware-notice-spec.md](hardware-notice-spec.md) | Hardware warnings, offline licenses, packaging checks and sponsorship |
 | [public-distribution-spec.md](public-distribution-spec.md) | Distribution requirements and acceptance |

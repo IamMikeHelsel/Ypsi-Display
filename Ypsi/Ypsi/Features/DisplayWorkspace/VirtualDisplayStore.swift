@@ -88,6 +88,9 @@ final class VirtualDisplayStore: ObservableObject {
     @Published private(set) var screen: DisplayInfo?
     @Published private(set) var isBusy = false
     @Published private(set) var notice: String?
+    @Published private(set) var repairedLayout: [DisplayInfo]?
+    var beforeCreate: (([DisplayConfiguration]) throws -> Void)?
+    var onRelease: ((_ verified: Bool) -> Void)?
 
     nonisolated static var nativeDriver: NativeVirtualScreen.Type? {
         NSClassFromString("YPVirtualDisplayDriver") as? NativeVirtualScreen.Type
@@ -98,7 +101,11 @@ final class VirtualDisplayStore: ObservableObject {
     private let configurationService: DisplayConfigurationApplying
     private let driver: NativeVirtualScreen.Type?
     private var handle: NativeVirtualScreen?
+    private var identity: String?
     private var baseline: [DisplayConfiguration] = []
+    // A partial restore may have detached the virtual display before failing.
+    // Do not infer that the physical desktops are safe from its role alone.
+    @Published private(set) var restorationPending = false
 
     init(
         provider: DisplayInventoryProviding, modes: DisplayModeProviding,
@@ -116,26 +123,33 @@ final class VirtualDisplayStore: ObservableObject {
 
     func owns(_ display: DisplayInfo) -> Bool {
         guard display.id == handle?.displayID else { return false }
-        if let screen { return screen.settingsKey == display.settingsKey }
-        return isBusy
+        if let identity { return identity == display.settingsKey }
+        // Reserve the ID until we can identify or safely release a failed creation.
+        return true
     }
 
     func create(_ request: VirtualDisplayRequest) async throws {
         guard !isBusy, handle == nil else { throw VirtualDisplayError.alreadyActive }
         guard let driver, driver.isAvailable else { throw VirtualDisplayError.unavailable }
         notice = nil
-        let original = try snapshot()
+        let original = try snapshot(provider.validatedDisplays())
+        guard original.count < 16 else { throw WorkspaceError.invalidLayout }
         isBusy = true
         defer { isBusy = false }
+        try beforeCreate?(original)
         guard
             let newScreen = driver.screen(
                 named: request.name, width: UInt32(request.width), height: UInt32(request.height),
                 refreshRate: UInt32(request.refreshRate))
-        else { throw VirtualDisplayError.rejected }
+        else {
+            onRelease?(true)
+            throw VirtualDisplayError.rejected
+        }
         guard newScreen.displayID != 0,
             !original.contains(where: { $0.displayID == newScreen.displayID })
         else {
             newScreen.invalidate()
+            onRelease?(true)
             throw VirtualDisplayError.rejected
         }
         handle = newScreen
@@ -146,11 +160,12 @@ final class VirtualDisplayStore: ObservableObject {
             for _ in 0..<30 {
                 try Task.checkCancellation()
                 if newScreen.isOnline,
-                    let observed = provider.fetchDisplays().first(where: {
+                    let observed = (try? provider.validatedDisplays())?.first(where: {
                         $0.id == newScreen.displayID
                     }),
-                    request.matches(observed)
+                    !observed.settingsKey.hasPrefix("session-"), request.matches(observed)
                 {
+                    identity = observed.settingsKey
                     screen = observed
                     return
                 }
@@ -158,50 +173,157 @@ final class VirtualDisplayStore: ObservableObject {
             }
             throw VirtualDisplayError.readback
         } catch {
-            invalidate()
+            // Even an unconfirmed display may already be main or mirrored.
+            try restoreAndRelease()
             throw error
         }
     }
 
     func reconcile(displays: [DisplayInfo]) {
         guard !isBusy, let handle else { return }
+        repairedLayout = nil
         if !handle.isOnline {
-            invalidate()
-            notice = "macOS disconnected the virtual display."
+            screen = nil
+            // The driver checks serial, vendor and model too. Losing that metadata
+            // temporarily doesn't prove the desktop has gone away.
+            if !confirmedAbsent(from: displays) {
+                notice = "Couldn’t verify the virtual display. Refresh before retrying removal."
+            } else if restorationPending {
+                notice =
+                    "The virtual display disconnected. Check the layout of your remaining displays."
+                if independentPhysicalLayout(displays) { repairedLayout = displays }
+            } else {
+                invalidate(verified: baselineMatches(displays))
+                notice = "macOS disconnected the virtual display."
+            }
         } else if let current = displays.first(where: owns) {
+            guard !current.settingsKey.hasPrefix("session-") else {
+                screen = nil
+                notice = WorkspaceError.inventoryUnavailable.localizedDescription
+                return
+            }
+            identity = current.settingsKey
             screen = current
-            notice = nil
+            if restorationPending && independent(current, in: displays) {
+                repairedLayout = displays
+                notice = "Check the current layout before removing the virtual display."
+            } else {
+                notice = restorationPending ? VirtualDisplayError.restore.localizedDescription : nil
+            }
         } else {
+            screen = nil
             notice = "Waiting for macOS to report the virtual display. Refresh to check again."
         }
     }
 
-    func remove() throws {
+    func remove(keeping confirmed: [DisplayInfo]? = nil) throws {
         guard !isBusy else { throw WorkspaceError.pendingChange }
-        guard let handle else { return }
+        guard let confirmed else {
+            do { try restoreAndRelease() } catch {
+                // A failed quit does not trigger a workspace refresh.
+                if restorationPending {
+                    reconcile(displays: (try? provider.validatedDisplays()) ?? [])
+                }
+                throw error
+            }
+            return
+        }
+        // A dialog may stay open through a hotplug or a change in Display Settings.
+        // Only the exact layout the user reviewed may bypass a failed restore.
+        let live = try provider.validatedDisplays()
+        guard restorationPending, let handle, confirmed == repairedLayout, confirmed == live
+        else { throw VirtualDisplayError.restore }
         if handle.isOnline {
-            let live = provider.fetchDisplays()
-            guard let virtual = live.first(where: owns) else { throw VirtualDisplayError.restore }
-            if virtual.isMainDisplay || virtual.mirrorSourceID != 0
+            guard let virtual = live.first(where: owns), independent(virtual, in: live)
+            else { throw VirtualDisplayError.restore }
+        } else {
+            guard confirmedAbsent(from: live), independentPhysicalLayout(live)
+            else { throw VirtualDisplayError.restore }
+        }
+        invalidate(verified: true)
+    }
+
+    private func restoreAndRelease() throws {
+        guard let handle else { return }
+        repairedLayout = nil
+        let live = try provider.validatedDisplays()
+        if handle.isOnline {
+            guard let virtual = live.first(where: owns),
+                !virtual.settingsKey.hasPrefix("session-")
+            else { throw VirtualDisplayError.restore }
+            identity = virtual.settingsKey
+            screen = virtual
+            if restorationPending || virtual.isMainDisplay || virtual.mirrorSourceID != 0
                 || live.contains(where: { $0.mirrorSourceID == virtual.id })
             {
-                try restore(virtual, live: live)
+                restorationPending = true
+                if !independent(virtual, in: live) || !baselineMatches(live) {
+                    try restore(virtual, live: live)
+                }
+            } else if !independent(virtual, in: live) {
+                throw VirtualDisplayError.restore
             }
+            invalidate(verified: true)
+        } else {
+            guard confirmedAbsent(from: live) else { throw VirtualDisplayError.restore }
+            let verified = baselineMatches(live)
+            guard !restorationPending || verified else { throw VirtualDisplayError.restore }
+            invalidate(verified: verified)
         }
-        invalidate()
     }
 
-    private func invalidate() {
+    private func confirmedAbsent(from live: [DisplayInfo]) -> Bool {
+        guard let displayID, !live.isEmpty else { return false }
+        return !live.contains {
+            $0.id == displayID || $0.mirrorSourceID == displayID
+                || $0.settingsKey == identity || $0.settingsKey.hasPrefix("session-")
+        }
+    }
+
+    private func independent(_ virtual: DisplayInfo, in live: [DisplayInfo]) -> Bool {
+        return owns(virtual) && !virtual.isMainDisplay && virtual.mirrorSourceID == 0
+            && !live.contains { $0.mirrorSourceID == virtual.id }
+            && hasMainDesktop(live)
+    }
+
+    private func independentPhysicalLayout(_ live: [DisplayInfo]) -> Bool {
+        hasMainDesktop(live) && live.allSatisfy { $0.mirrorSourceID == 0 }
+            && (try? snapshot(live)) != nil
+    }
+
+    private func hasMainDesktop(_ live: [DisplayInfo]) -> Bool {
+        let main = live.filter(\.isMainDisplay)
+        return main.count == 1 && main[0].mirrorSourceID == 0 && main[0].bounds.origin == .zero
+            && Set(live.map(\.id)).count == live.count
+            && Set(live.map(\.settingsKey)).count == live.count
+            && !live.contains { $0.settingsKey.hasPrefix("session-") }
+    }
+
+    private func baselineMatches(_ live: [DisplayInfo]) -> Bool {
+        let others = live.filter { !owns($0) }
+        return others.count == baseline.count
+            && baseline.allSatisfy { expected in
+                guard let display = others.first(where: { $0.id == expected.displayID }) else {
+                    return false
+                }
+                return expected.matches(display, mode: modes.currentMode(for: display.id))
+            }
+    }
+
+    private func invalidate(verified: Bool) {
         handle?.invalidate()
         handle = nil
+        identity = nil
         baseline = []
+        restorationPending = false
+        repairedLayout = nil
         screen = nil
         notice = nil
+        onRelease?(verified)
     }
 
-    private func snapshot() throws -> [DisplayConfiguration] {
-        let displays = provider.fetchDisplays()
-        guard !displays.isEmpty, displays.count < 16,
+    private func snapshot(_ displays: [DisplayInfo]) throws -> [DisplayConfiguration] {
+        guard !displays.isEmpty, displays.count <= 16,
             Set(displays.map(\.settingsKey)).count == displays.count
         else { throw WorkspaceError.invalidLayout }
         let snapshot = try displays.map { display in
@@ -229,9 +351,8 @@ final class VirtualDisplayStore: ObservableObject {
                 live.contains(where: {
                     $0.id == original.displayID && $0.settingsKey == original.identity
                 }),
-                let available = modes.fetchModes(for: original.displayID).first(where: {
-                    SavedDisplayMode(original.mode).matches($0)
-                })
+                let available = SavedDisplayMode(original.mode).resolve(
+                    in: modes.fetchModes(for: original.displayID))
             else { throw VirtualDisplayError.restore }
             var current = original
             current.mode = available
@@ -244,16 +365,9 @@ final class VirtualDisplayStore: ObservableObject {
         try DisplayLayout.validate(plan)
         guard handle?.isOnline == true else { throw VirtualDisplayError.restore }
         try configurationService.apply(plan)
-        let observed = provider.fetchDisplays()
-        guard
-            observed.contains(where: {
-                owns($0) && !$0.isMainDisplay && $0.mirrorSourceID == 0
-            }),
-            baseline.allSatisfy({ expected in
-                observed.contains { display in
-                    expected.matches(display, mode: modes.currentMode(for: display.id))
-                }
-            })
+        let observed = try provider.validatedDisplays()
+        guard handle?.isOnline == true, let current = observed.first(where: owns),
+            independent(current, in: observed), baselineMatches(observed)
         else { throw VirtualDisplayError.restore }
     }
 }
@@ -274,14 +388,14 @@ extension DisplayWorkspace {
         refresh()
     }
 
-    func removeVirtualDisplay() {
+    func removeVirtualDisplay(keeping confirmed: [DisplayInfo]? = nil) {
         guard !hasPendingChange else {
             errorMessage = WorkspaceError.pendingChange.localizedDescription
             return
         }
         errorMessage = nil
         statusMessage = nil
-        do { try virtualDisplay.remove() } catch {
+        do { try virtualDisplay.remove(keeping: confirmed) } catch {
             errorMessage = error.localizedDescription
         }
         refresh()

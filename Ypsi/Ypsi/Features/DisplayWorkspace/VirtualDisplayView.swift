@@ -9,6 +9,7 @@ struct VirtualDisplayView: View {
     @State private var customWidth = "1920"
     @State private var customHeight = "1080"
     @State private var confirmingRemoval = false
+    @State private var confirmingLayout: [DisplayInfo]?
 
     private enum Size: CaseIterable {
         case hd, laptop, fullHD, wide, custom
@@ -46,6 +47,17 @@ struct VirtualDisplayView: View {
             }
             if let display = store.screen {
                 activeDisplay(display)
+            } else if store.displayID != nil {
+                if store.isBusy {
+                    ProgressView("Checking virtual display…")
+                } else if store.restorationPending {
+                    Button("Retry restore") { workspace.removeVirtualDisplay() }
+                } else {
+                    Text(
+                        "The display could not be verified. Move your windows before retrying removal."
+                    )
+                    Button("Retry removal") { workspace.removeVirtualDisplay() }
+                }
             } else if store.isAvailable {
                 createDisplay
             } else {
@@ -53,8 +65,38 @@ struct VirtualDisplayView: View {
                     "Virtual display unavailable", systemImage: "display",
                     description: Text(VirtualDisplayError.unavailable.localizedDescription))
             }
+            if let layout = store.repairedLayout {
+                Button(
+                    store.screen == nil ? "Keep current layout…" : "Keep current layout and remove…"
+                ) {
+                    confirmingLayout = layout
+                }
+            }
         }
         .disabled(workspace.hasPendingChange)
+        .confirmationDialog(
+            "Keep the current layout?",
+            isPresented: Binding(
+                get: { confirmingLayout != nil },
+                set: { if !$0 { confirmingLayout = nil } }),
+            titleVisibility: .visible, presenting: confirmingLayout
+        ) { layout in
+            Button(
+                store.screen == nil ? "Keep current layout" : "Keep current layout and remove",
+                role: .destructive
+            ) {
+                workspace.removeVirtualDisplay(keeping: layout)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            if store.screen == nil {
+                Text("Ypsi will keep the current display settings and discard the previous layout.")
+            } else {
+                Text(
+                    "Move your windows first. Ypsi will remove the virtual display and discard the saved layout from before its creation."
+                )
+            }
+        }
     }
 
     @ViewBuilder private var createDisplay: some View {
@@ -167,20 +209,29 @@ struct VirtualDisplayView: View {
                         Text("Refresh rate unavailable").foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Remove display…", role: .destructive) { confirmingRemoval = true }
-                        .confirmationDialog(
-                            "Remove “\(display.name)”?", isPresented: $confirmingRemoval,
-                            titleVisibility: .visible
-                        ) {
-                            Button("Remove display", role: .destructive) {
-                                workspace.removeVirtualDisplay()
-                            }
-                            Button("Cancel", role: .cancel) {}
-                        } message: {
+                    Button(
+                        store.restorationPending ? "Retry restore…" : "Remove display…",
+                        role: .destructive
+                    ) { confirmingRemoval = true }
+                    .confirmationDialog(
+                        "Remove “\(display.name)”?", isPresented: $confirmingRemoval,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Remove display", role: .destructive) {
+                            workspace.removeVirtualDisplay()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        if store.restorationPending {
+                            Text(
+                                "Move your windows first. Ypsi will retry the original layout before removing this display."
+                            )
+                        } else {
                             Text(
                                 "Move any windows you need first. If this display is main or mirrored, Ypsi will restore the previous layout."
                             )
                         }
+                    }
                 }
             }.padding(8)
         }

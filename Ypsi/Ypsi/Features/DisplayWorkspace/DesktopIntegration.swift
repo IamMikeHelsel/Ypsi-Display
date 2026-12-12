@@ -124,27 +124,59 @@ final class DisplayHotkeys: DisplayHotkeyRegistering {
 }
 
 @MainActor
+protocol LoginItemService: AnyObject {
+    var status: SMAppService.Status { get }
+    func register() throws
+    func unregister() throws
+}
+
+extension SMAppService: LoginItemService {}
+
+@MainActor
 final class LoginLaunchSettings: ObservableObject {
-    @Published private(set) var enabled = false
-    @Published private(set) var needsApproval = false
-    @Published var errorMessage: String?
+    @Published private var status: SMAppService.Status
+    @Published private(set) var errorMessage: String?
+    private let service: any LoginItemService
+    private var activation: AnyCancellable?
 
-    init() { refresh() }
+    // macOS keeps the registration when approval is pending or has been revoked.
+    var registered: Bool { status == .enabled || needsApproval }
+    var needsApproval: Bool { status == .requiresApproval }
 
-    func refresh() {
-        enabled = SMAppService.mainApp.status == .enabled
-        needsApproval = SMAppService.mainApp.status == .requiresApproval
+    init(
+        service: any LoginItemService = SMAppService.mainApp,
+        notifications: NotificationCenter = .default
+    ) {
+        self.service = service
+        status = service.status
+        activation = notifications.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.refresh() }
     }
 
-    func setEnabled(_ value: Bool) {
+    func refresh() {
+        let current = service.status
+        guard current != status else { return }
+        status = current
+        errorMessage = nil
+    }
+
+    func setRegistered(_ value: Bool) {
+        refresh()
+        errorMessage = nil
+        guard value != registered else { return }
         do {
             if value {
-                try SMAppService.mainApp.register()
+                try service.register()
             } else {
-                try SMAppService.mainApp.unregister()
+                try service.unregister()
             }
-        } catch { errorMessage = "Could not update launch at login: \(error.localizedDescription)" }
-        refresh()
+            refresh()
+        } catch {
+            refresh()
+            if value != registered {
+                errorMessage = "Could not update launch at login: \(error.localizedDescription)"
+            }
+        }
     }
 
     func openApprovalSettings() { SMAppService.openSystemSettingsLoginItems() }
@@ -163,15 +195,8 @@ final class DisplayIdentifier {
             }
             let frame = NSRect(
                 x: screen.frame.midX - 160, y: screen.frame.midY - 60, width: 320, height: 120)
-            let panel = NSPanel(
-                contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered, defer: false)
-            panel.isReleasedWhenClosed = false
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.ignoresMouseEvents = true
+            let panel = NSPanel(displayOverlayFrame: frame)
             panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
             panel.contentView = NSHostingView(
                 rootView:
                     VStack(spacing: 8) {

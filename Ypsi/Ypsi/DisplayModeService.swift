@@ -120,6 +120,11 @@ struct CoreGraphicsDisplayModeSwitcher: DisplayModeSwitching {
     /// - Parameter mode: The `DisplayMode` to apply.
     /// - Throws: `DisplayModeSwitchError` if the operation fails.
     func apply(mode: DisplayMode) throws {
+        guard mode.rawMode != nil else { throw DisplayModeSwitchError.missingUnderlyingMode }
+        try apply(mode: mode, matching: DisplayIdentity.key(for: mode.displayID))
+    }
+
+    func apply(mode: DisplayMode, matching identity: String) throws {
         guard let cgMode = mode.rawMode else {
             throw DisplayModeSwitchError.missingUnderlyingMode
         }
@@ -128,14 +133,39 @@ struct CoreGraphicsDisplayModeSwitcher: DisplayModeSwitching {
             throw DisplayModeSwitchError.failedToObtainCurrent
         }
 
-        let setResult = CGDisplaySetDisplayMode(mode.displayID, cgMode, nil)
-        guard setResult == .success else {
-            let rollback = CGDisplaySetDisplayMode(mode.displayID, current, nil)
-            if rollback != .success {
-                throw DisplayModeSwitchError.failedToRollback(rollback)
+        let id = mode.displayID
+        try Self.guardedChange(
+            isCurrent: {
+                CGDisplayIsOnline(id) != 0 && CGDisplayIsInMirrorSet(id) == 0
+                    && DisplayIdentity.key(for: id) == identity
+            },
+            change: { CGDisplaySetDisplayMode(id, cgMode, nil) },
+            rollback: { CGDisplaySetDisplayMode(id, current, nil) },
+            restored: {
+                guard let before = DisplayMode(displayID: id, cgMode: current),
+                    let observed = CGDisplayCopyDisplayMode(id),
+                    let mode = DisplayMode(displayID: id, cgMode: observed)
+                else { return false }
+                return SavedDisplayMode(before).matches(mode)
             }
-            throw DisplayModeSwitchError.failedToApply(setResult)
+        )
+    }
+
+    static func guardedChange(
+        isCurrent: () -> Bool, change: () -> CGError, rollback: () -> CGError,
+        restored: () -> Bool
+    ) throws {
+        guard isCurrent() else { throw WorkspaceError.invalidLayout }
+        let result = change()
+        if result == .success { return }
+        // The failed switch may have changed the inventory or joined a mirror set.
+        guard isCurrent() else { throw DisplayModeSwitchError.failedToRollback(.failure) }
+        let recovery = rollback()
+        guard recovery == .success else { throw DisplayModeSwitchError.failedToRollback(recovery) }
+        guard isCurrent(), restored() else {
+            throw DisplayModeSwitchError.failedToRollback(.failure)
         }
+        throw DisplayModeSwitchError.failedToApply(result)
     }
 }
 

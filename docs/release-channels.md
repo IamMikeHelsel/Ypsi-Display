@@ -39,7 +39,7 @@ publisher only reads a locally verified commit and its GitHub tag. It never
 runs build scripts or signs binaries. The public tag is the approval step.
 
 1. Update the Xcode build number on `testing`. In the public checkout, run
-   `python3 scripts/preview.py prepare --number 4 --summary "Describe the change for testers."`
+   `python3 scripts/preview.py prepare --number 5 --summary "Describe the change for testers."`
    using the next unused preview number and real release notes. Review both
    README diffs and the source, then commit and push to `testing`. Both READMEs
    link to the upcoming release, so finish the remaining steps together.
@@ -48,9 +48,9 @@ runs build scripts or signs binaries. The public tag is the approval step.
    compiled version and build, and records the commit and tag in
    `.git/ypsi-preview-verified`. Review the result before proceeding.
 3. Approve the exact name printed by verification with an annotated tag.
-   For example, for version 1.1.0 preview 4, run
-   `git tag -a source-1.1.0-preview.4 -m "Approve source preview 4"` and
-   `git push origin refs/tags/source-1.1.0-preview.4`. Never move an existing tag.
+   For example, for version 1.1.0 preview 5, run
+   `git tag -a source-1.1.0-preview.5 -m "Approve source preview 5"` and
+   `git push origin refs/tags/source-1.1.0-preview.5`. Never move an existing tag.
 4. The Mac checks when local tags change and every five minutes while the
    maintainer is logged in. It verifies the local and remote annotated tag,
    the current public testing tip, the README sections and the contents of

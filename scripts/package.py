@@ -45,6 +45,13 @@ def verify_notices(app):
         require(bundled.read_bytes() == data, f"Bundled {name} differs from the project original")
 
 
+def verify_project_version(info, project):
+    for key, field in (("MARKETING_VERSION", "CFBundleShortVersionString"),
+                       ("CURRENT_PROJECT_VERSION", "CFBundleVersion")):
+        expected = set(re.findall(rf"^\s*{key} = ([0-9.]+);$", project, re.MULTILINE))
+        require(expected == {info.get(field)}, f"App {field} differs from the reviewed project")
+
+
 def verify_app(app, tag, *, release):
     verify_notices(app)
     subprocess.run(
@@ -53,6 +60,7 @@ def verify_app(app, tag, *, release):
     )
     contents = app / "Contents"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
+    verify_project_version(info, (ROOT / "Ypsi/Ypsi.xcodeproj/project.pbxproj").read_text())
     require(
         info.get("CFBundleIdentifier") == BUNDLE and info.get("CFBundleExecutable") == "Ypsi",
         "Wrong bundle or executable",

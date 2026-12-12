@@ -22,10 +22,12 @@ final class ModePickerViewModel: ObservableObject {
     @Published private(set) var confirmationSecondsRemaining = 0
 
     var onConfirmed: ((DisplayMode) -> Void)?
+    var beforeModeChange: ((DisplayMode, _ automatic: Bool) throws -> Void)?
+    var onModeFinished: ((_ verified: Bool) -> Void)?
     var canApply: () -> Bool = { true }
     var canPersistConfirmedMode: () -> Bool = { true }
     var previewMirroredMode: ((DisplayMode) throws -> Bool)?
-    var isDisplayConnected: () -> Bool = { true }
+    var isDisplayConnected: (_ requireIndependent: Bool) throws -> Bool = { _ in true }
     let display: DisplayInfo
     private let provider: DisplayModeProviding
     private let switcher: DisplayModeSwitching
@@ -124,7 +126,8 @@ final class ModePickerViewModel: ObservableObject {
                 errorMessage = nil
                 return
             }
-            try switcher.apply(mode: available)
+            try beforeModeChange?(before, false)
+            try switcher.apply(mode: available, matching: display.settingsKey)
             rollbackMode = before
             currentMode = available
             setSlider(to: available)
@@ -142,9 +145,7 @@ final class ModePickerViewModel: ObservableObject {
             errorMessage = "Could not read the active mode. Revert or wait for automatic recovery."
             return
         }
-        stopRollbackTimer()
-        showingConfirmation = false
-        rollbackMode = nil
+        clearPreview()
         currentMode = observed
         setSlider(to: observed)
         errorMessage = nil
@@ -153,11 +154,33 @@ final class ModePickerViewModel: ObservableObject {
         onConfirmed?(observed)
     }
 
-    func revertModeChange() {
-        guard let original = rollbackMode, validateConnection() else { return }
-        stopRollbackTimer()
+    func acceptCurrentModeAfterFailure() {
+        guard showingConfirmation, confirmationSecondsRemaining == 0 else { return }
         do {
-            try switcher.apply(mode: original)
+            guard try isDisplayConnected(false),
+                let observed = provider.currentMode(for: display.id),
+                observed.displayID == display.id
+            else { throw WorkspaceError.inventoryUnavailable }
+            // The user may have fixed a mirror set outside Ypsi. Never write
+            // to that group or save its temporary timing for later reconnect.
+            currentMode = observed
+            setSlider(to: observed)
+            clearPreview()
+            errorMessage = nil
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func revertModeChange() {
+        guard let original = rollbackMode else { return }
+        stopRollbackTimer()
+        guard validateConnection() else { return }
+        do {
+            guard
+                let mode = SavedDisplayMode(original).resolve(
+                    in: provider.fetchModes(for: display.id)),
+                mode.displayID == display.id
+            else { throw WorkspaceError.missingMode(display.name) }
+            try switcher.apply(mode: mode, matching: display.settingsKey)
             guard validateConnection() else { return }
             let observed = provider.currentMode(for: display.id)
             currentMode = observed
@@ -165,8 +188,7 @@ final class ModePickerViewModel: ObservableObject {
             guard let observed, SavedDisplayMode(original).matches(observed) else {
                 throw WorkspaceError.restoreUnverified
             }
-            showingConfirmation = false
-            rollbackMode = nil
+            clearPreview()
             errorMessage = nil
         } catch {
             // Keep the snapshot and Revert action available for a retry.
@@ -177,8 +199,12 @@ final class ModePickerViewModel: ObservableObject {
 
     /// Explicitly opted-in reconnect restoration uses only a previously confirmed, available mode.
     func restoreConfirmedMode(_ saved: SavedDisplayMode) {
-        guard validateConnection(), !showingConfirmation, canApply() else { return }
-        guard let mode = allModes.first(where: saved.matches) else {
+        guard validateConnection(requireIndependent: true), !showingConfirmation, canApply() else {
+            return
+        }
+        guard let mode = saved.resolve(in: provider.fetchModes(for: display.id)),
+            mode.displayID == display.id
+        else {
             errorMessage =
                 "The saved mode is unavailable. This display's current settings were kept."
             return
@@ -189,20 +215,24 @@ final class ModePickerViewModel: ObservableObject {
         }
         guard !saved.matches(before) else { return }
         do {
-            try switcher.apply(mode: mode)
+            try beforeModeChange?(before, true)
+            try switcher.apply(mode: mode, matching: display.settingsKey)
+            // Keep a recovery snapshot until the opted-in write has verified readback.
+            rollbackMode = before
+            showingConfirmation = true
+            startRollbackTimer()
             guard validateConnection() else { return }
             let observed = provider.currentMode(for: display.id)
             currentMode = observed
             setSlider(to: observed)
             guard let observed, saved.matches(observed) else {
                 errorMessage = "macOS did not confirm the saved mode after reconnecting."
-                if observed.map({ SavedDisplayMode(before).matches($0) }) != true {
-                    rollbackMode = before
-                    showingConfirmation = true
-                    startRollbackTimer()
+                if observed.map({ SavedDisplayMode(before).matches($0) }) == true {
+                    clearPreview()
                 }
                 return
             }
+            clearPreview()
             errorMessage = nil
         } catch {
             handleSwitchFailure(error, original: before)
@@ -218,24 +248,38 @@ final class ModePickerViewModel: ObservableObject {
             currentMode = provider.currentMode(for: display.id)
             showingConfirmation = true
             startRollbackTimer()
+        } else if rollbackMode == nil {
+            let observed = provider.currentMode(for: display.id)
+            onModeFinished?(observed.map { SavedDisplayMode(original).matches($0) } == true)
         }
         setSlider(to: currentMode)
     }
 
     func disconnected() {
+        clearPreview(verified: false)
+    }
+
+    private func clearPreview(verified: Bool = true) {
+        if rollbackMode != nil { onModeFinished?(verified) }
         stopRollbackTimer()
         showingConfirmation = false
         rollbackMode = nil
     }
 
-    private func validateConnection() -> Bool {
-        guard isDisplayConnected() else {
-            disconnected()
-            currentMode = nil
-            errorMessage = "The connected display changed. Refresh before adjusting it."
+    private func validateConnection(requireIndependent: Bool = false) -> Bool {
+        do {
+            guard try isDisplayConnected(requireIndependent || showingConfirmation) else {
+                disconnected()
+                currentMode = nil
+                errorMessage = "The connected display changed. Refresh before adjusting it."
+                return false
+            }
+            return true
+        } catch {
+            // A transient read failure or a newly mirrored peer is not a disconnect.
+            errorMessage = error.localizedDescription
             return false
         }
-        return true
     }
 
     func advanceConfirmation(now: Date = Date()) {

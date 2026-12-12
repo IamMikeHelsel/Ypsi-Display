@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 
 nonisolated enum DDCControl: UInt8, CaseIterable, Identifiable, Sendable {
     case brightness = 0x10
@@ -48,6 +49,7 @@ nonisolated struct DDCLiveMonitor: Sendable {
 
 nonisolated struct DDCInputChange: Equatable, Sendable {
     let target: DDCDisplayTarget
+    let generation: UInt64
     let from: DDCReading
     let to: UInt16
 }
@@ -102,6 +104,10 @@ nonisolated enum DDCPacket {
         else { throw DDCError.invalidReply }
         guard bytes[3] != 1 else { throw DDCError.unsupportedControl }
         guard bytes[3] == 0 else { throw DDCError.invalidReply }
+        // Only set parameters are safe to treat as absolute values. Momentary
+        // controls cannot be read back or repeated as an absolute assignment.
+        guard bytes[5] != 1 else { throw DDCError.unsupportedControl }
+        guard bytes[5] == 0 else { throw DDCError.invalidReply }
         return DDCReading(
             current: UInt16(bytes[8]) << 8 | UInt16(bytes[9]),
             maximum: UInt16(bytes[6]) << 8 | UInt16(bytes[7]))
@@ -117,11 +123,53 @@ nonisolated enum DDCPacket {
     }
 }
 
+/// A one-use write generation, shared by the main actor and the serial bus.
+/// Reconnecting the same panel never reactivates an old request.
+nonisolated final class HardwareWritePermit: Sendable {
+    private struct State {
+        var revoked = false
+        var transferStarted = false
+    }
+    private let state = Mutex(State())
+    // ContinuousClock includes time asleep. A suspended request must not
+    // change a monitor on wake before its queued timeout callback runs.
+    private let expires: ContinuousClock.Instant
+
+    init(expires: ContinuousClock.Instant = .now.advanced(by: .seconds(3))) {
+        self.expires = expires
+    }
+
+    func check() throws {
+        if state.withLock({ $0.revoked }) { throw CancellationError() }
+        guard ContinuousClock.now < expires else { throw DDCError.timedOut }
+    }
+
+    /// The point of no return for a single Set VCP transfer. Never hold a lock
+    /// across an IOKit call, which can block on a disconnected peripheral.
+    func beginTransfer() throws {
+        try state.withLock {
+            guard !$0.revoked else { throw CancellationError() }
+            guard ContinuousClock.now < expires else { throw DDCError.timedOut }
+            $0.transferStarted = true
+        }
+    }
+
+    func revoke() { state.withLock { $0.revoked = true } }
+
+    func expire() -> DDCError {
+        state.withLock {
+            $0.revoked = true
+            return $0.transferStarted ? .readbackUnavailable : .timedOut
+        }
+    }
+}
+
 nonisolated protocol DDCTransport: Sendable {
     func read(_ control: DDCControl, target: DDCDisplayTarget) async throws -> DDCReading
-    func write(_ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget)
-        async throws
-        -> DDCReading
+    func write(
+        _ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget,
+        permit: HardwareWritePermit
+    ) async throws -> DDCReading
 }
 
 nonisolated enum DDCError: LocalizedError, Equatable {
@@ -134,6 +182,7 @@ nonisolated enum DDCError: LocalizedError, Equatable {
     case invalidReply
     case transport(Int32)
     case readbackUnavailable
+    case timedOut
 
     var errorDescription: String? {
         switch self {
@@ -154,7 +203,9 @@ nonisolated enum DDCError: LocalizedError, Equatable {
         case .transport(let status):
             "The monitor connection rejected DDC communication (\(status))."
         case .readbackUnavailable:
-            "The command was sent, but the monitor did not confirm the result. Refresh to check again. If the input changed, use the monitor’s buttons."
+            "The monitor may have changed, but Ypsi could not confirm the result. Refresh to check again. If the input changed, use the monitor’s buttons."
+        case .timedOut:
+            "The monitor took too long to respond. Check the connection and refresh the controls."
         }
     }
 }

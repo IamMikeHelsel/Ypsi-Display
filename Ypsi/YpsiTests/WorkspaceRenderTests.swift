@@ -42,6 +42,8 @@ final class WorkspaceRenderTests: XCTestCase {
             XCTAssertTrue((240...480).contains(result.size.height))
             XCTAssertTrue(result.labels.contains("Studio Display"), result.labels)
             XCTAssertTrue(result.labels.contains("Brightness"), result.labels)
+            XCTAssertFalse(result.labels.contains("Setups"), result.labels)
+            XCTAssertFalse(result.labels.contains("Refresh rate"), result.labels)
             XCTAssertTrue(result.labels.contains("Open workspace"), result.labels)
         }
     }
@@ -56,6 +58,7 @@ final class WorkspaceRenderTests: XCTestCase {
         XCTAssertTrue(result.labels.contains("MacBook Pro"), result.labels)
         XCTAssertTrue(result.labels.contains("Warmth"), result.labels)
         XCTAssertTrue(result.labels.contains("Resolution"), result.labels)
+        XCTAssertFalse(result.labels.contains("Check controls"), result.labels)
     }
 
     private func snapshot<V: View>(_ view: V, named name: String, dark: Bool) async throws
@@ -87,7 +90,7 @@ final class WorkspaceRenderTests: XCTestCase {
         // Read visible labels from the rendered pixels, including SwiftUI text
         // that does not appear as an individual NSTextField in the view tree.
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .fast
+        request.recognitionLevel = .accurate
         request.recognitionLanguages = ["en-US"]
         try VNImageRequestHandler(cgImage: XCTUnwrap(rep.cgImage)).perform([request])
         let labels =

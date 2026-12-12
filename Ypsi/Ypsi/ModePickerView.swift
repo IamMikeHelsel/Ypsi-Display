@@ -110,17 +110,17 @@ struct FavoriteStrip: View {
     @ObservedObject var viewModel: ModePickerViewModel
 
     var body: some View {
-        if !viewModel.favorites.isEmpty {
+        let alternatives = viewModel.favorites.filter { $0.id != viewModel.currentMode?.id }
+        if !alternatives.isEmpty {
             ScrollView(.horizontal) {
                 HStack {
-                    ForEach(viewModel.favorites) { mode in
+                    ForEach(alternatives) { mode in
                         Button {
                             viewModel.applyFavorite(mode)
                         } label: {
                             Label(
                                 "\(mode.quickLabel) · \(mode.refreshLabel ?? "Auto")",
-                                systemImage: viewModel.currentMode?.id == mode.id
-                                    ? "checkmark" : "star"
+                                systemImage: "star"
                             ).font(.caption)
                         }
                     }

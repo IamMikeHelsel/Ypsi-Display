@@ -9,7 +9,7 @@ struct HardwareControlView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
-                    Text("Monitor controls").font(.headline)
+                    Text("Physical settings").font(.headline)
                     Spacer()
                     if store.isBusy { ProgressView().controlSize(.small) }
                     Button(store.hasProbed ? "Refresh" : "Check controls") {

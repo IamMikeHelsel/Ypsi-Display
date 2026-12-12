@@ -25,6 +25,9 @@ struct SavedDisplayMode: Codable, Equatable {
     let pixelHeight: Int
     let refreshRate: Double?
     let isHiDPI: Bool
+    // Older backups lack both fields. Only resolve those when there is one timing variant.
+    let ioFlags: UInt32?
+    let pixelEncoding: String?
 
     init(_ mode: DisplayMode) {
         pointWidth = Int(mode.pointSize.width)
@@ -33,6 +36,8 @@ struct SavedDisplayMode: Codable, Equatable {
         pixelHeight = Int(mode.pixelSize.height)
         refreshRate = mode.refreshRate
         isHiDPI = mode.isHiDPI
+        ioFlags = mode.ioFlags
+        pixelEncoding = mode.pixelEncoding
     }
 
     func matches(_ mode: DisplayMode) -> Bool {
@@ -40,6 +45,15 @@ struct SavedDisplayMode: Codable, Equatable {
             && pixelWidth == Int(mode.pixelSize.width) && pixelHeight == Int(mode.pixelSize.height)
             && isHiDPI == mode.isHiDPI
             && Self.sameRefresh(refreshRate, mode.refreshRate)
+            && (ioFlags == nil || (mode.ioFlags == ioFlags && mode.pixelEncoding == pixelEncoding))
+    }
+
+    func resolve(in modes: [DisplayMode]) -> DisplayMode? {
+        let candidates = modes.filter(matches)
+        guard let first = candidates.first, candidates.allSatisfy({ $0.id == first.id }) else {
+            return nil
+        }
+        return first
     }
 
     static func sameRefresh(_ lhs: Double?, _ rhs: Double?) -> Bool {
@@ -54,6 +68,7 @@ struct SavedDisplayMode: Codable, Equatable {
 
     var isValid: Bool {
         [pointWidth, pointHeight, pixelWidth, pixelHeight].allSatisfy { (1...32768).contains($0) }
+            && (pixelEncoding == nil || ioFlags != nil)
             && (refreshRate == nil || (refreshRate!.isFinite && (1...1000).contains(refreshRate!)))
     }
 }
@@ -150,6 +165,7 @@ struct SetupBackup: Codable {
 }
 
 struct WorkspacePreferences: Codable {
+    var appearanceResetForSnapshot: UUID?
     var displays: [String: DisplayPreference] = [:]
     var setups: [DisplaySetup] = []
     var linkAppearance = false
@@ -193,6 +209,7 @@ final class WorkspacePreferenceStore {
 }
 
 enum WorkspaceError: LocalizedError {
+    case recoveryUnavailable
     case invalidBackup
     case backupTooLarge
     case unsupportedBackupVersion
@@ -201,6 +218,8 @@ enum WorkspaceError: LocalizedError {
     case invalidLayout
     case configurationFailed(CGError)
     case restoreUnverified
+    case inventoryUnavailable
+    case changedMirroring
     case pendingChange
     case tooManySetups
     case invalidSetupName
@@ -209,6 +228,9 @@ enum WorkspaceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .recoveryUnavailable:
+            return
+                "Couldn’t save the original settings on this Mac. Check available storage and try again."
         case .invalidBackup: return "This is not a valid Ypsi setup backup. Nothing was imported."
         case .backupTooLarge: return "The setup library would exceed the 1 MB backup limit."
         case .unsupportedBackupVersion: return "This backup needs a different version of Ypsi."
@@ -221,6 +243,11 @@ enum WorkspaceError: LocalizedError {
             return "macOS could not apply the display configuration (\(error.rawValue))."
         case .restoreUnverified:
             return "macOS did not report the original display settings."
+        case .inventoryUnavailable:
+            return "macOS couldn’t read all connected displays. Refresh and try again."
+        case .changedMirroring:
+            return
+                "Mirroring changed during the preview. Stop mirroring in Display Settings, then try Revert again."
         case .pendingChange:
             return "Keep or revert the current preview before making another configuration change."
         case .tooManySetups:

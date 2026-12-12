@@ -5,9 +5,10 @@ choose the Ypsi scheme and run. CLI build commands are in the [README](../README
 
 ## Displays
 
-Click the display icon in the menu bar for quick adjustments. Choose a display, click
-a starred mode or open **Setups** to preview a saved desk. Choose **Open workspace**
-to see the full list of displays in the sidebar. **Identify** numbers each screen.
+Click the menu-bar display icon. Pick a size or a starred mode. Ypsi shows up to six
+alternative sizes, favoring stars and sizes near the current one. Choose **Open workspace**
+for the full list. **Identify** appears when you have more than one screen. **Setups**
+appears in the menu after you save your first setup in the workspace.
 
 Select a screen in the sidebar. **Brightness** dims the image to a minimum of 15%;
 **Warmth** adds a warm tint. These software effects do not change the hardware backlight
@@ -21,9 +22,11 @@ to see other shapes and smaller sizes. Search by typing `2560x1440`, `4K` or `60
 The refresh picker lists rates available at the current logical and rendered dimensions.
 **All resolutions…** includes search, a HiDPI filter and favorite stars.
 
-After a mode switch, choose **Keep** within 15 seconds. **Revert** restores the original
-mode; closing the window or menu does not stop the timer. **Reset dimming & warmth** in the ellipsis menu attempts rollback and removes all overlays.
-A failed restoration keeps Revert available and can cancel quitting. Check the connection, refresh and try again.
+After a mode switch, choose **Keep** within 15 seconds or **Revert** to go back.
+Closing the menu or window leaves the timer running. **Reset dimming & warmth**
+in the ellipsis menu attempts rollback and removes all overlays. If recovery fails,
+check the connection, refresh and choose **Retry Revert**. After fixing the layout
+in System Settings, choose **Use current…** only if each screen looks right.
 
 With multiple displays, **Arrangement** provides relative placement, main-screen
 selection and mirror/extend. Those changes use the same timed confirmation flow.
@@ -91,7 +94,28 @@ Close the workspace to continue using the menu-bar panel. Use the ellipsis menu 
 Dimming/warmth overlays are removed on quit. Confirmed display layouts/modes remain for
 the current login session; unconfirmed changes attempt rollback.
 
+## Recover an interrupted change
+
+If Ypsi quits unexpectedly, reopen the same copy. Reconnect the original screens
+and choose **Restore** in the menu or workspace. Ypsi checks each screen and timing
+before applying the saved settings. If it cannot verify the result, the recovery
+copy remains available. A failed automatic restore pauses reconnect for that screen.
+Turn it back on only after checking the picture.
+
+Choose **Discard…** only if you want to keep the current configuration. This deletes
+the recovery copy. Ypsi does not replay physical monitor commands. Use the monitor’s
+own controls to restore its input if the picture has disappeared.
+
+Ypsi keeps the original mode or layout, appearance and stable screen identifiers
+under `~/Library/Application Support/<bundle identifier>/UnfinishedPreview.json`.
+The Homebrew build uses `dev.lab44.ypsi.Local`. Leave this file in place during
+recovery and omit it from public bug reports. A preview needs a unique, stable
+screen identity and writable storage. To keep a configuration beyond a confirmed
+change, save it in **Setups** before making the change.
+
 ## Further reading
+
+- [Initial release review](initial-review.md)
 
 - [Mac and display support](compatibility.md)
 - [Release channels](release-channels.md)

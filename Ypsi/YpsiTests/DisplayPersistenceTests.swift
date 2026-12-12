@@ -5,6 +5,29 @@ import XCTest
 
 @MainActor
 final class DisplayPersistenceTests: XCTestCase {
+    func test_ModeVariantsRoundTripWithoutGuessingAmbiguousLegacyTimings() throws {
+        func mode(flags: UInt32 = 0, encoding: String = "RGB") -> DisplayMode {
+            DisplayMode(
+                displayID: 7, pointSize: CGSize(width: 1920, height: 1080),
+                pixelSize: CGSize(width: 3840, height: 2160), refreshRate: 60,
+                isHiDPI: true, pixelEncoding: encoding, ioFlags: flags)
+        }
+        let original = mode()
+        let differentFlags = mode(flags: 8)
+        let differentEncoding = mode(encoding: "Other")
+        let encoded = try JSONEncoder().encode(SavedDisplayMode(original))
+        let saved = try JSONDecoder().decode(SavedDisplayMode.self, from: encoded)
+        XCTAssertEqual(saved.resolve(in: [differentFlags, differentEncoding, original]), original)
+        XCTAssertNil(saved.resolve(in: [differentFlags, differentEncoding]))
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        old["ioFlags"] = nil
+        old["pixelEncoding"] = nil
+        let legacy = try JSONDecoder().decode(
+            SavedDisplayMode.self, from: JSONSerialization.data(withJSONObject: old))
+        XCTAssertEqual(legacy.resolve(in: [original]), original)
+        XCTAssertNil(legacy.resolve(in: [differentFlags, original]))
+    }
+
     func test_FavoritesFollowStableIdentityAcrossRuntimeIDs() {
         let suite = "Ypsi.PersistenceTests.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!

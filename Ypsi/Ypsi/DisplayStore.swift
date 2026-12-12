@@ -11,11 +11,14 @@ protocol DisplayMonitorDelegate: AnyObject {
 /// A monitor that listens for system-level display reconfiguration events.
 final class DisplayMonitor {
     private weak var delegate: DisplayMonitorDelegate?
+    nonisolated private let onChange: @Sendable (CGDisplayChangeSummaryFlags) -> Void
     private let callback: CGDisplayReconfigurationCallBack = { displayID, flags, userInfo in
         guard let userInfo = userInfo else { return }
         let monitor = Unmanaged<DisplayMonitor>.fromOpaque(userInfo).takeUnretainedValue()
 
-        // We only care about the end of a configuration change
+        // Revoke stale hardware requests on the callback thread. UI reconciliation
+        // still waits for completed configurations on the main actor.
+        monitor.onChange(flags)
         if !flags.contains(.beginConfigurationFlag) {
             Task { @MainActor in
                 monitor.delegate?.displayConfigurationChanged()
@@ -23,8 +26,12 @@ final class DisplayMonitor {
         }
     }
 
-    init(delegate: DisplayMonitorDelegate) {
+    init(
+        delegate: DisplayMonitorDelegate,
+        onChange: @escaping @Sendable (CGDisplayChangeSummaryFlags) -> Void = { _ in }
+    ) {
         self.delegate = delegate
+        self.onChange = onChange
         let context = Unmanaged.passUnretained(self).toOpaque()
         CGDisplayRegisterReconfigurationCallback(callback, context)
     }

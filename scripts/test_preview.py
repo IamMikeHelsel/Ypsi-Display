@@ -139,6 +139,7 @@ class PublicationTests(unittest.TestCase):
         self.target = self.commit
         self.head = self.commit
         self.remote_oid = self.annotated
+        self.remote_ref = "refs/tags/" + TAG
         self.remote_head = self.commit
         self.existing = []
         self.writes = []
@@ -165,7 +166,9 @@ class PublicationTests(unittest.TestCase):
             self.writes.append(payload)
             return dict(payload, html_url="https://example.org/release")
         return {
-            f"git/ref/tags/{TAG}": {"object": dict(type="tag", sha=self.remote_oid)},
+            f"git/matching-refs/tags/{TAG}": [
+                {"ref": self.remote_ref, "object": dict(type="tag", sha=self.remote_oid)}
+            ],
             f"git/tags/{self.annotated}": {"object": dict(type="commit", sha=self.commit)},
             "git/ref/heads/testing": {"object": dict(sha=self.remote_head)},
             "releases?per_page=100": self.existing,
@@ -186,6 +189,25 @@ class PublicationTests(unittest.TestCase):
         self.assertIn("9" * 64, new["body"])
         self.assertNotIn("assets", new)
         checksum.assert_called_once_with(self.repo, TAG, self.commit)
+
+    def test_keep_receipt_while_waiting_for_the_exact_remote_tag(self):
+        with patch.object(self, "remote_ref", self.remote_ref + "0"):
+            preview.publish(self.repo, self.receipt)
+        self.assertTrue(self.receipt.is_file())
+        self.assertFalse(self.writes)
+        with patch("preview.source_digest", return_value="9" * 64):
+            preview.publish(self.repo, self.receipt)
+        self.assertEqual(len(self.writes), 1)
+
+    def test_tag_removed_during_archive_verification_stops_release(self):
+        def delete_tag(*args):
+            self.remote_ref = "refs/tags/unrelated"
+            return "9" * 64
+
+        with patch("preview.source_digest", side_effect=delete_tag), self.assertRaises(ValueError):
+            preview.publish(self.repo, self.receipt)
+        self.assertTrue(self.receipt.is_file())
+        self.assertFalse(self.writes)
 
     def test_skip_if_checkout_moved(self):
         self.head = "e" * 40

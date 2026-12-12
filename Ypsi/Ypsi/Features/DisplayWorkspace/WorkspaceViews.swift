@@ -361,11 +361,14 @@ struct WorkspaceSettingsView: View {
             }
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
-                    Toggle(
-                        "Launch Ypsi at login",
-                        isOn: Binding(get: { login.enabled }, set: login.setEnabled))
+                    Toggle(isOn: Binding(get: { login.registered }, set: login.setRegistered)) {
+                        Text("Launch Ypsi at login")
+                        if login.needsApproval {
+                            Text("Ypsi won’t start at login until you approve it.")
+                        }
+                    }
                     if login.needsApproval {
-                        Button("Approve in Login Items…") { login.openApprovalSettings() }
+                        Button("Open Login Items…") { login.openApprovalSettings() }
                     }
                     if let error = login.errorMessage {
                         Text(error).font(.caption).foregroundStyle(.red)
