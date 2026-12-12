@@ -1,0 +1,69 @@
+YPSI END-USER LICENSE AGREEMENT AND HARDWARE RISK NOTICE
+Version 1.0 · December 12, 2026
+
+1. Your license
+
+Ypsi is free and open source. The MIT License in the accompanying LICENSE
+file grants your rights to use, modify, copy and redistribute Ypsi. This
+agreement explains the risks of using Ypsi and the warranty and liability
+terms of that license. It adds no restrictions to your MIT rights. If the
+texts conflict, the MIT License controls. Third-party components retain
+their own licenses.
+
+2. Hardware settings are your choice
+
+Ypsi can help you operate a display or connected equipment at its limits
+or outside the original equipment manufacturer's (OEM's) recommended
+configuration. You choose whether to use those settings. A value offered
+by macOS, Ypsi or a monitor does not establish that the setting is safe,
+supported or suitable for your particular hardware, cable or dock.
+
+Depending on your equipment, changing resolution, refresh rate, display
+layout, physical backlight, contrast, volume or input can cause a blank
+screen, loss of access, unstable operation, increased heat or power use,
+accelerated wear, permanent equipment damage, data loss or downtime.
+Manufacturer support or warranty coverage for resulting damage depends
+on the applicable terms and law.
+
+3. Before changing settings
+
+Review the manufacturer's specifications, save your work and record your
+original settings. Keep a way to restore the picture using your monitor's
+own controls or another working screen. If you are unsure, stay within
+the manufacturer's recommended configuration.
+
+Ypsi's timed preview attempts to restore certain display modes and layouts.
+Recovery can fail. Physical monitor commands may take effect immediately
+and can persist after you quit. The timer and software appearance reset
+do not undo those commands. If an input switch hides your Mac, use the
+monitor's controls to switch back.
+
+4. NO WARRANTY
+
+TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, YPSI IS PROVIDED
+“AS IS” WITHOUT EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+THE AUTHORS AND COPYRIGHT HOLDERS DO NOT WARRANT HARDWARE COMPATIBILITY,
+SAFE OPERATION AT ANY SETTING, UNINTERRUPTED USE OR SUCCESSFUL RECOVERY.
+
+5. LIMITATION OF LIABILITY
+
+TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, YOU USE YPSI AND
+SELECT HARDWARE SETTINGS AT YOUR OWN RISK. THE AUTHORS, COPYRIGHT HOLDERS
+AND CONTRIBUTORS ACCEPT NO LIABILITY FOR CLAIMS, LOSSES OR DAMAGES ARISING
+FROM YPSI, ITS USE OR THE INABILITY TO USE IT, INCLUDING OPERATION AT
+HARDWARE LIMITS OR OUTSIDE AN OEM CONFIGURATION.
+
+THIS EXCLUSION COVERS DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL
+AND OTHER DAMAGES, INCLUDING EQUIPMENT DAMAGE, REPAIR OR REPLACEMENT
+COSTS, LOST DATA, LOST PROFITS, LOSS OF USE AND BUSINESS INTERRUPTION.
+IT APPLIES WHETHER THE CLAIM ARISES IN CONTRACT, TORT (INCLUDING
+NEGLIGENCE) OR OTHERWISE, EVEN IF THE POSSIBILITY OF LOSS WAS KNOWN.
+
+6. Rights protected by law
+
+Nothing in this agreement excludes or limits liability that applicable
+law does not allow to be excluded or limited. You retain all mandatory
+consumer protections and other rights that cannot be waived. Where an
+exclusion or limitation is unavailable, it applies only to the extent
+permitted by law.
