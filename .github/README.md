@@ -55,6 +55,12 @@ ypsi
 
 [![Ypsi workspace showing two example displays, brightness, warmth and resolution controls](../site/workspace.webp)](../docs/quickstart.md)
 
+## How Ypsi works
+
+![Software effects clear on quit. Ypsi saves the original settings before a 15-second preview. Keep accepts the change. Revert or a timeout attempts recovery. After a crash, reopen Ypsi and choose Restore. Physical monitor changes can persist.](../docs/how-ypsi-works.svg)
+
+If Ypsi closes during a preview, reconnect the original displays and choose **Restore** when you reopen it. Ypsi checks each display and mode before applying the saved settings. [Read the recovery guide](../docs/quickstart.md#recover-an-interrupted-change).
+
 ## How well will it work?
 
 Software dimming and warmth work independently of the monitor’s backlight.

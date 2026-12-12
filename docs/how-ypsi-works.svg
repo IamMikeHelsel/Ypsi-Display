@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="482" viewBox="0 0 960 482" role="img" aria-labelledby="title description">
+  <title id="title">How Ypsi changes a display</title>
+  <desc id="description">Software brightness and warmth clear on Reset or quit. Before a resolution or layout preview, Ypsi stores a local copy. Keep confirms the change. Revert or a 15-second timeout attempts to restore it. After an unexpected quit, reopen Ypsi and choose Restore. DDC commands go to the monitor and can persist.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1">
+      <stop stop-color="#19182f"/>
+      <stop offset="1" stop-color="#101427"/>
+    </linearGradient>
+    <linearGradient id="dusk" x1="0" x2="1" y1="0" y2=".35">
+      <stop stop-color="#383063"/>
+      <stop offset="1" stop-color="#24223f"/>
+    </linearGradient>
+    <path id="arrow" d="M0 0h34m-7-7 7 7-7 7"/>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;fill:#f8f7ff;font-size:20px;font-weight:600}
+      .note{fill:#d6d7ea;font-size:18px;font-weight:400}
+      .head{fill:#b5b4d4;font-size:15px;font-weight:600;letter-spacing:1.6px}
+      .path{fill:none;stroke:#aca9d4;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .icon{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="960" height="482" rx="22" fill="url(#night)"/>
+  <text class="head" x="30" y="40">YOUR ADJUSTMENT</text>
+  <text class="head" x="341" y="40">WHAT YPSI DOES</text>
+  <text class="head" x="653" y="40">WHAT HAPPENS NEXT</text>
+  <path stroke="#464462" d="M30 57h900"/>
+  <g class="icon" stroke="#ffc478" transform="translate(50 105)">
+    <circle r="10"/><path d="M0-20v4M0 16v4M-20 0h4M16 0h4M-14-14l3 3M11 11l3 3M-14 14l3-3M11-11l3-3"/>
+  </g>
+  <text x="87" y="100">Brightness</text><text x="87" y="125">&amp; warmth</text>
+  <text x="341" y="100">Dims or tints the image</text><text class="note" x="341" y="125">On your Mac</text>
+  <text x="653" y="100">Reset or quit</text><text class="note" x="653" y="125">Clears the effect</text>
+  <g class="path">
+    <use href="#arrow" x="278" y="105"/><use href="#arrow" x="586" y="105"/>
+  </g>
+  <rect x="14" y="155" width="932" height="209" rx="16" fill="url(#dusk)"/>
+  <g class="icon" stroke="#c3b5ff" transform="translate(50 260)">
+    <rect x="-19" y="-15" width="38" height="25" rx="4"/><path d="M0 10v6m-10 0h20"/>
+  </g>
+  <text x="87" y="253">Resolution</text><text x="87" y="279">or layout</text>
+  <text x="341" y="225">Saves the original</text>
+  <text class="note" x="341" y="251">On your Mac</text>
+  <g class="icon" stroke="#c3b5ff" transform="translate(354 290)">
+    <circle r="12"/><path d="M0-6v6l5 3"/>
+  </g>
+  <text x="377" y="297">15-second preview</text>
+  <g class="path">
+    <use href="#arrow" x="278" y="260"/>
+    <path d="M568 260h19m0 0v-55q0-10 10-10h22m-32 65v55q0 10 10 10h22"/>
+    <use href="#arrow" x="594" y="195"/><use href="#arrow" x="594" y="260"/><use href="#arrow" x="594" y="325"/>
+    <path d="M587 260h7"/>
+  </g>
+  <circle cx="587" cy="260" r="4" fill="#c3b5ff"/>
+  <text x="653" y="190" style="fill:#98e6ce">Keep</text>
+  <text class="note" x="653" y="214">Confirms the change</text>
+  <text x="653" y="255">Revert or timeout</text>
+  <text class="note" x="653" y="279">Tries to restore the original</text>
+  <text x="653" y="320">Unexpected quit</text>
+  <text class="note" x="653" y="344">Reopen Ypsi and pick Restore</text>
+  <g class="icon" stroke="#ff9b9f" transform="translate(50 420)">
+    <path d="M-18-12h7m9 0h20M-18 0H2m9 0h7M-18 12h7m9 0h20"/>
+    <circle cx="-7" cy="-12" r="4"/><circle cx="7" r="4"/><circle cx="-7" cy="12" r="4"/>
+  </g>
+  <text x="87" y="415">Monitor controls</text><text class="note" x="87" y="440">Backlight or input</text>
+  <text x="341" y="415">Sends a DDC/CI request</text><text class="note" x="341" y="440">Checks the monitor’s reply</text>
+  <text x="653" y="415" style="fill:#ffb1aa">Can persist after quit</text><text class="note" x="653" y="440">Adjust it on the monitor</text>
+  <g class="path">
+    <use href="#arrow" x="278" y="420"/><use href="#arrow" x="586" y="420"/>
+  </g>
+</svg>

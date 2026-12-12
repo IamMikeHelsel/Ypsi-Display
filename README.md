@@ -73,6 +73,12 @@ preferences separate from the Developer ID build. Quit Ypsi before switching cop
 
 ![Workspace with two example screens, appearance sliders, resolutions and monitor controls](site/workspace.webp)
 
+## How Ypsi works
+
+![Software effects clear on quit. Ypsi saves the original settings before a 15-second preview. Keep accepts the change. Revert or a timeout attempts recovery. After a crash, reopen Ypsi and choose Restore. Physical monitor changes can persist.](docs/how-ypsi-works.svg)
+
+If Ypsi closes during a preview, reconnect the original displays and choose **Restore** when you reopen it. Ypsi checks each display and mode before applying the saved settings. [Read the recovery guide](docs/quickstart.md#recover-an-interrupted-change).
+
 ## What works on your desk?
 
 | Setup | Controls |
@@ -119,7 +125,7 @@ covers app tests, website checks, packaging and release verification.
 | [Resources](Resources/README.md) | Icon artwork |
 | [.github](.github/README.md) | Issue forms, ownership, Dependabot and reusable verification |
 | [.swift-format](.swift-format) | Swift formatting configuration |
-| [.gitignore](.gitignore) | Local build and editor exclusions |
+| [.gitignore](.gitignore) | Local credentials, signing material, recovery data and build exclusions |
 | [README.md](README.md) | Installation and first steps |
 | [Ypsi.md](Ypsi.md) | Implementation and test map |
 | [SPONSORS.md](SPONSORS.md) | Voluntary sponsorship and hardware testing inquiries |
