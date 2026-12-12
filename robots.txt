@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://iammikehelsel.github.io/Ypsi-Display/sitemap.xml
+Sitemap: https://ypsi.lab44.dev/sitemap.xml

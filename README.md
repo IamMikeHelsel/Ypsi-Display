@@ -1,12 +1,13 @@
 # Ypsi for Mac
 
-This branch serves the [public website](https://iammikehelsel.github.io/Ypsi-Display/).
+This branch serves the [public website](https://ypsi.lab44.dev/).
 Use the [source and build instructions](https://github.com/IamMikeHelsel/Ypsi-Display/tree/testing/site)
 for changes. Only verified, static website files belong here.
 
 | File | Purpose |
 |---|---|
 | README.md | Deployment inventory |
+| CNAME | Custom domain for this site |
 | index.html | Product, compatibility and installation |
 | demo.js | Interactive preview and install helpers |
 | style.css | Responsive styles |
