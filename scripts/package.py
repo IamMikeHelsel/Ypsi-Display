@@ -28,7 +28,25 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def verify_notices(app):
+    contents = app / "Contents"
+    resources = contents / "Resources"
+    for directory in (app, contents, resources):
+        require(not directory.is_symlink() and directory.is_dir(), f"Missing or linked directory {directory}")
+    for name in ("EULA.txt", "LICENSE"):
+        original = ROOT / name
+        bundled = resources / name
+        for path in (original, bundled):
+            require(not path.is_symlink() and path.is_file(), f"Expected a regular notice file at {path}")
+        data = original.read_bytes()
+        require(
+            data.decode("utf-8").strip() and b"\x00" not in data, f"Expected readable UTF-8 text in {name}"
+        )
+        require(bundled.read_bytes() == data, f"Bundled {name} differs from the project original")
+
+
 def verify_app(app, tag, *, release):
+    verify_notices(app)
     subprocess.run(
         ["codesign", "--verify", "--deep", "--strict", "--all-architectures", "-R=" + REQUIREMENT, app],
         check=True,

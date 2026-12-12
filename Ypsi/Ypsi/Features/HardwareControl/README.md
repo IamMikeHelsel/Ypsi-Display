@@ -9,7 +9,7 @@ are separate from software dimming and never run automatically on launch or reco
 | `DDCModels.swift` | VCP controls, unique monitor matching, raw unit rounding, input requests, validated packets and errors. |
 | `AppleSiliconDDCTransport.swift` | Serialized IOAVService transport with live identity checks and a fresh setting read before each write. |
 | `HardwareControlStore.swift` | Per-monitor probing, independent failures, confirmation checks and verified readback. |
-| `HardwareControlView.swift` | Compact backlight, contrast and volume sliders with explicit input confirmation. |
+| `HardwareControlView.swift` | Physical control warning, offline EULA, backlight, contrast and volume sliders, and explicit input confirmation. |
 
 Dragging a level previews its rounded percentage. Releasing commits one request.
 Arrow keys and accessibility adjustments move one raw monitor unit at a time.

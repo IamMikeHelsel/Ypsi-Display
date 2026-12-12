@@ -5,6 +5,7 @@ and [compatibility guide](docs/compatibility.md).
 
 | Implemented feature | Source and tests |
 |---|---|
+| Offline license and hardware warnings | [Hardware notice spec](docs/hardware-notice-spec.md), [EULA](EULA.txt) and [MIT license](LICENSE) |
 | Inventory and mode selection | [App models](Ypsi/Ypsi/README.md), [native tests](Ypsi/YpsiTests/README.md) |
 | Quick controls, saved setups, appearance, recovery and virtual displays | [Display workspace](Ypsi/Ypsi/Features/DisplayWorkspace/README.md) |
 | Physical monitor controls | [Hardware service](Ypsi/Ypsi/Features/HardwareControl/README.md) |

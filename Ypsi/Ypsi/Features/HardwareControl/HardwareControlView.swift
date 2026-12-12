@@ -19,6 +19,13 @@ struct HardwareControlView: View {
                     .accessibilityLabel(
                         store.hasProbed ? "Refresh monitor controls" : "Check controls")
                 }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        "Dimming and warmth use software overlays. Changes here can stay on the monitor after you quit Ypsi. Switching inputs may hide this Mac’s picture."
+                    )
+                    .font(.callout).foregroundStyle(.secondary)
+                    NoticeDisclosure.hardware
+                }
                 ForEach([DDCControl.brightness, .contrast, .volume]) { control in
                     if let reading = store.readings[control], reading.hasContinuousRange {
                         HardwareLevelRow(control: control, reading: reading) { value in

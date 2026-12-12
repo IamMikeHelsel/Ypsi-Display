@@ -5,15 +5,15 @@ Static website for https://ypsi.lab44.dev. Only the output of the build belongs 
 | File | Purpose |
 |---|---|
 | README.md | Build, release, test and deployment steps |
-| index.html | Product page with interactive preview, requirements and FAQ |
+| index.html | Product page with interactive preview, requirements, hardware notice, sponsorship and FAQ |
 | style.css | Responsive typography, landscape, controls and accessibility |
 | demo.js | Page-only simulation of brightness, warmth and timed resolution previews |
 | twilight.webp | Original twilight landscape shared with the Mac workspace |
 | workspace.webp | The real SwiftUI workspace rendered with two example displays by WorkspaceRenderTests |
 | icons.svg | Local subset of Lucide React 0.561.0 with the ISC and MIT notices embedded |
 | ypsi.png | App icon for the page and favicon |
-| build.py | Stage an allowlisted site and verify optional release archives |
-| test_site.py | Regression tests for site staging and release handling |
+| build.py | Stage local assets and both notices, and verify optional release archives |
+| test_site.py | Regression tests for preview and release links, notices, sponsorship and archive handling |
 
 ## Preview
 
@@ -30,6 +30,11 @@ Open [the local preview](http://127.0.0.1:8844/). Select Evening and wait 15 sec
 The original scene should return. Choose Focus, keep it, try another resolution
 and revert. Reset restores Daylight. The demo operates on the page alone.
 With JavaScript disabled the overview, compatibility, support and FAQ still work.
+Choose **Get Ypsi**. Both the source preview and release put **Before you install**
+above the installation links. Check the local [EULA](../EULA.txt) and
+[MIT license](../LICENSE) links there and in the footer. The builder copies the
+authoritative files byte for byte as `EULA.txt` and `LICENSE.txt`. Serve both as
+`text/plain; charset=utf-8`. No acceptance or account is required to read them.
 
 ## Prepare for hosting
 
@@ -54,7 +59,10 @@ replacing a public site so existing version links remain usable.
 
 At launch, add `ypsi.lab44.dev` to the host, use its DNS target for the `ypsi`
 record and confirm HTTPS. Check the root page, icons, demo, support address
-(`mike@lab44.dev`), social image and sitemap over HTTPS. For releases, download
+(`mike@lab44.dev`), social image, notices and sitemap over HTTPS. Open
+[Sponsor Ypsi](https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/SPONSORS.md)
+while signed out to verify that visitors can see the contact instructions.
+For releases, download
 both files from the public host and run `python3 scripts/package.py verify` on
 the downloaded archive. The builder performs no publishing or DNS operations.
 

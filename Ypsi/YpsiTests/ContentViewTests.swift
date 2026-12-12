@@ -70,6 +70,20 @@ final class ContentViewTests: XCTestCase {
     }
 
     @MainActor
+    func test_OfflineNoticesMatchProjectFilesExactly() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for (file, notice) in [
+            ("EULA.txt", NoticeDisclosure.hardware), ("LICENSE", NoticeDisclosure.license),
+        ] {
+            let text = try XCTUnwrap(notice.text, file)
+            XCTAssertFalse(text.isEmpty, file)
+            XCTAssertEqual(
+                Data(text.utf8), try Data(contentsOf: root.appendingPathComponent(file)), file)
+        }
+    }
+
+    @MainActor
     func test_WorkspaceArtworkShipsInHostBundle() throws {
         let image = try XCTUnwrap(TwilightArtwork.source)
         XCTAssertGreaterThan(image.size.width, image.size.height)

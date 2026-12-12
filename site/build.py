@@ -11,6 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 HOST = "https://ypsi.lab44.dev/"
+NOTICES = {"EULA.txt": HERE.parent / "EULA.txt", "LICENSE.txt": HERE.parent / "LICENSE"}
 FILES = (
     "style.css",
     "demo.js",
@@ -51,13 +52,21 @@ def include_release(directory, html, archive):
         f'<a class="button" download href="{url}">Download for Mac '
         '<svg aria-hidden="true"><use href="icons.svg#Download"/></svg></a>'
     )
-    html = replace_block(html, "primary", button)
-    return replace_block(
+    # Keep the hardware notice and both licenses ahead of every install path.
+    html = replace_block(
+        html,
+        "primary",
+        '<a class="button" href="#availability">Get Ypsi for Mac '
+        '<svg aria-hidden="true"><use href="icons.svg#ArrowDown"/></svg></a>',
+    )
+    html = replace_block(
         html,
         "availability",
         f"<p>Version {match[1]} · Universal Mac app. Open the ZIP, move Ypsi to Applications, "
-        f"then open it and look for the display icon in your menu bar.</p>{button}"
-        f'<a class="checksum" href="{url}.sha256">SHA-256</a>',
+        "then open it and look for the display icon in your menu bar.</p>",
+    )
+    return replace_block(
+        html, "install", f'{button}<a class="checksum" href="{url}.sha256">SHA-256</a>'
     )
 
 
@@ -70,6 +79,11 @@ def build(output, archive=None):
         public.mkdir()
         for name in FILES:
             shutil.copyfile(HERE / name, public / name)
+        for name, source in NOTICES.items():
+            data = source.read_bytes()
+            if not data.decode("utf-8").strip() or b"\x00" in data:
+                raise ValueError(f"Expected readable UTF-8 text in {source.name}")
+            (public / name).write_bytes(data)
         shutil.copyfile(HERE.parent / "Ypsi/Ypsi/Twilight.jpg", public / "twilight.jpg")
         html = (HERE / "index.html").read_text(encoding="utf-8")
         if archive:
@@ -88,6 +102,8 @@ def build(output, archive=None):
             "  Permissions-Policy: camera=(), microphone=(), geolocation=()\n"
             "  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; "
             "frame-ancestors 'none'; form-action 'none'\n"
+            "/EULA.txt\n  Content-Type: text/plain; charset=utf-8\n"
+            "/LICENSE.txt\n  Content-Type: text/plain; charset=utf-8\n"
             "/downloads/*\n  Cache-Control: public, max-age=31536000, immutable\n"
         )
         public.rename(output)

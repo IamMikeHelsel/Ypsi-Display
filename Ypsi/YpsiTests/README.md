@@ -6,7 +6,7 @@ XCTest unit-test suite for the Xcode project app target (`Ypsi/Ypsi/`). Tests ar
 
 | File | Purpose |
 |------|---------|
-| `ContentViewTests.swift` | Scale drag, search, mode choices and artwork presence. Validates `AppConfiguration` — supported platform is macOS, minimum OS is 26.0, and the `isSupported` helper correctly accepts/rejects version numbers. |
+| `ContentViewTests.swift` | Scale drag, search, mode choices, artwork, byte-for-byte checks of both bundled notices, and the macOS 26 minimum version policy. |
 | `DisplayStoreTests.swift` | Verifies that `DisplayStore.refresh()` populates its `displays` array from a stubbed `DisplayInventoryProviding` provider. |
 | `HardwareControlTests.swift` | DDC wire/checksum fixtures, full-width input values, bounded commands, independent capability failures, actual readback, stale/disconnected targets and pending-preview gating. No monitor writes. |
 | `DisplayInventoryProviderTests.swift` | Tests `CoreGraphicsDisplayInventoryProvider.prune(displays:count:)` for within-bounds, equal-bounds, and exceeding-bounds count values. |

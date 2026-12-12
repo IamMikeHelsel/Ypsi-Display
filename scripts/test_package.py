@@ -11,6 +11,64 @@ from unittest.mock import patch
 import package
 
 
+class NoticeTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.app = self.root / "Ypsi.app"
+        self.resources = self.app / "Contents/Resources"
+        self.resources.mkdir(parents=True)
+        self.notices = {name: (package.ROOT / name).read_bytes() for name in ("EULA.txt", "LICENSE")}
+        for name, data in self.notices.items():
+            (self.root / name).write_bytes(data)
+            (self.resources / name).write_bytes(data)
+        patcher = patch("package.ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_verbatim_regular_notices_are_accepted(self):
+        package.verify_notices(self.app)
+
+    def test_missing_or_linked_notice_on_either_side_is_rejected(self):
+        for name, data in self.notices.items():
+            for directory, other in ((self.root, self.resources), (self.resources, self.root)):
+                with self.subTest(name=name, directory=directory):
+                    path = directory / name
+                    path.unlink()
+                    with self.assertRaisesRegex(ValueError, "regular notice file"):
+                        package.verify_notices(self.app)
+                    path.symlink_to(other / name)
+                    with self.assertRaisesRegex(ValueError, "regular notice file"):
+                        package.verify_notices(self.app)
+                    path.unlink()
+                    path.write_bytes(data)
+
+    def test_linked_resources_are_rejected(self):
+        target = self.resources.rename(self.root / "Resources")
+        self.resources.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "linked directory"):
+            package.verify_notices(self.app)
+
+    def test_identical_but_unreadable_notices_are_rejected(self):
+        for data in (b" \n", b"notice\x00", b"\xff"):
+            with self.subTest(data=data):
+                for directory in (self.root, self.resources):
+                    (directory / "EULA.txt").write_bytes(data)
+                with self.assertRaises(ValueError):
+                    package.verify_notices(self.app)
+
+    def test_changed_notices_abort_candidate_and_release_after_extraction(self):
+        for name, data in self.notices.items():
+            (self.resources / name).write_bytes(data + b"\n")
+            for release in (False, True):
+                with self.subTest(name=name, release=release):
+                    with self.assertRaisesRegex(ValueError, "differs from the project original"):
+                        package.package(self.root, "v1.0.0", release=release)
+                    self.assertEqual(list(self.root.glob("Ypsi-*.zip*")), [])
+            (self.resources / name).write_bytes(data)
+
+
 class PackageTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

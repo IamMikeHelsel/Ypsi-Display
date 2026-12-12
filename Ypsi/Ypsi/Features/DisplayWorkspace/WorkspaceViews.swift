@@ -307,6 +307,40 @@ struct DisplayDiagnosticsView: View {
     }
 }
 
+struct NoticeDisclosure: View {
+    static let hardware = NoticeDisclosure("Hardware risks and EULA", file: "EULA.txt")
+    static let license = NoticeDisclosure("MIT License", file: "LICENSE")
+
+    private let title: String
+    let text: String?
+
+    private init(_ title: String, file: String) {
+        self.title = title
+        text = Bundle.main.url(forResource: file, withExtension: nil)
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+
+    var body: some View {
+        DisclosureGroup(title) {
+            if let text, !text.isEmpty {
+                // Let each paragraph wrap to fit the current window width.
+                let paragraphs = text.components(separatedBy: "\n\n")
+                    .map { $0.replacingOccurrences(of: "\n", with: " ") }
+                Text(verbatim: paragraphs.joined(separator: "\n\n"))
+                    .font(.body).lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .padding(.top, 8)
+            } else {
+                Text("Ypsi couldn’t read this document. Reinstall the app to restore it.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout.weight(.medium))
+    }
+}
+
 struct WorkspaceSettingsView: View {
     @ObservedObject var workspace: DisplayWorkspace
     @StateObject private var login = LoginLaunchSettings()
@@ -333,6 +367,13 @@ struct WorkspaceSettingsView: View {
                     )
                     Text("When linked, moving either slider updates every connected display.")
                         .font(.caption).foregroundStyle(.secondary)
+                }.padding(8)
+            }
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    NoticeDisclosure.hardware
+                    Divider()
+                    NoticeDisclosure.license
                 }.padding(8)
             }
             GroupBox {

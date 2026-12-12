@@ -156,6 +156,11 @@ figure img { width: 100%; border-radius: 16px; box-shadow: 0 29px 80px -23px #2d
 .availability .wrap, .faq { grid-template-columns: 40% 1fr; align-items: start }
 .availability img { margin: -9px 0 16px -7px }
 .availability p { margin-top: 18px; max-width: 410px }
+.notice { margin-top: 24px; padding-left: 16px; border-left: 3px solid var(--violet) }
+.notice h3 { font-size: 16px }
+.notice p { margin-top: 6px; font-size: 15px }
+.terms { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; font-size: 15px }
+.terms a { color: #483b9a; font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
 .availability .button { background: var(--ink); color: white; margin-top: 26px }
 .availability .button:hover { background: var(--violet) }
 .availability .button:focus-visible { outline-color: var(--ink) }
@@ -176,8 +181,10 @@ summary::-webkit-details-marker { display: none }
 summary::after { content: "+"; font-size: 23px; line-height: 1; font-weight: 400; color: var(--violet) }
 details[open] summary::after { content: "−" }
 details p { padding-top: 12px; max-width: 95% }
-footer { border-top: 1px solid var(--edge); padding: 26px 0 35px; font-size: 15px }
+footer { border-top: 1px solid var(--edge); padding: 26px 0 35px; font-size: 15px; flex-wrap: wrap; gap: 15px 32px }
 footer .brand { font-size: 22px }
+footer nav { flex-wrap: wrap; gap: 10px 24px }
+footer nav a { padding-block: 3px }
 @media (min-width: 1750px) {
   .sky::after { background: linear-gradient(90deg, #070e30a8 0%, #070e30a8 35%, transparent 54%) }
 }
@@ -234,7 +241,7 @@ footer .brand { font-size: 22px }
 }
 @media (max-width: 380px) {
   nav { gap: 13px }
-  nav a:first-child { display: none }
+  header nav a:first-child { display: none }
   h1 { font-size: 12.9vw }
   .panel { padding: 16px }
   .presets button { font-size: 12px; height: 42px }

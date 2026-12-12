@@ -34,6 +34,8 @@ class SiteTests(unittest.TestCase):
             set(p.name for p in self.output.iterdir()),
             {
                 *build.FILES,
+                "EULA.txt",
+                "LICENSE.txt",
                 "index.html",
                 "twilight.jpg",
                 "robots.txt",
@@ -60,6 +62,59 @@ class SiteTests(unittest.TestCase):
                 self.assertTrue((self.output / url).is_file(), url)
         with self.assertRaises(FileExistsError):
             build.build(self.output)
+
+    @patch("build.subprocess.run")
+    def test_terms_precede_install_and_sponsorship_is_optional(self, run):
+        for archive in (None, self.archive):
+            with self.subTest(archive=archive):
+                folder = self.output.parent / (
+                    "preview" if archive is None else "release"
+                )
+                build.build(folder, archive)
+                html = (folder / "index.html").read_text()
+                install = (
+                    'href="https://github.com/IamMikeHelsel/Ypsi-Display"'
+                    if archive is None
+                    else f'href="downloads/{archive.name}"'
+                )
+                before_install = html[
+                    html.index("Before you install") : html.index(install)
+                ]
+                self.assertIn("hardware changes can persist", before_install)
+                self.assertIn("switching inputs", before_install)
+                footer = html[html.index("<footer") :]
+                self.assertIn(
+                    'href="https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/SPONSORS.md">Sponsor Ypsi',
+                    footer,
+                )
+                for source, name in (
+                    ("EULA.txt", "EULA.txt"),
+                    ("LICENSE", "LICENSE.txt"),
+                ):
+                    self.assertIn(f'href="{name}"', before_install)
+                    self.assertIn(f'href="{name}"', footer)
+                    original = (build.HERE.parent / source).read_bytes()
+                    self.assertEqual(original, (folder / name).read_bytes())
+                    self.assertIn(
+                        f"/{name}\n  Content-Type: text/plain; charset=utf-8\n",
+                        (folder / "_headers").read_text(),
+                    )
+        run.assert_called_once()
+
+    @patch("build.subprocess.run")
+    def test_missing_or_unreadable_notices_stop_staging(self, run):
+        for name in ("EULA.txt", "LICENSE.txt"):
+            for data in (None, b"   ", b"\xff", b"\x00"):
+                with self.subTest(name=name, data=data):
+                    invalid = self.output.parent / f"{name}-{data!r}"
+                    if data is not None:
+                        invalid.write_bytes(data)
+                    with patch.dict(build.NOTICES, {name: invalid}):
+                        for archive in (None, self.archive):
+                            with self.assertRaises((FileNotFoundError, ValueError)):
+                                build.build(self.output, archive)
+                            self.assertFalse(self.output.exists())
+        run.assert_not_called()
 
     def test_compatibility_is_readable_without_javascript(self):
         build.build(self.output)
@@ -104,7 +159,8 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn("source preview builds", html)
         self.assertNotIn("Build with Homebrew", html)
         self.assertIn("docs/compatibility.md", html)
-        self.assertEqual(html.count('href="downloads/Ypsi-v1.0.0.zip"'), 2)
+        self.assertIn('href="#availability">Get Ypsi for Mac', html)
+        self.assertEqual(html.count('href="downloads/Ypsi-v1.0.0.zip"'), 1)
         for path in [self.archive, self.archive.with_suffix(".zip.sha256")]:
             self.assertIn('href="downloads/' + path.name + '"', html)
             self.assertEqual(

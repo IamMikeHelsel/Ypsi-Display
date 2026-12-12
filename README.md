@@ -13,6 +13,11 @@ tracking or paid features.
 
 ## Get the source preview
 
+**Hardware risk.** Ypsi can help you run a screen at its limits or outside the
+manufacturer’s recommended settings. Changes can persist after quitting and
+may damage equipment. Read the [EULA and hardware risks](EULA.txt) before
+installing. Your [MIT license](LICENSE) rights are unchanged.
+
 **Ypsi 1.1.0 is available as source.** You need full Xcode 26 or newer to build it.
 For a ready-to-open Mac app, follow [Releases](https://github.com/IamMikeHelsel/Ypsi-Display/releases).
 The first notarized binary is still in testing.
@@ -85,6 +90,7 @@ OS updates. Ypsi does not provide physical EDID overrides or HDR boosting.
 | [README.md](README.md) | Installation and first steps |
 | [Ypsi.md](Ypsi.md) | Implementation and test map |
 | [SPONSORS.md](SPONSORS.md) | Voluntary sponsorship and hardware testing inquiries |
+| [EULA.txt](EULA.txt) | End-user license and hardware risk notice |
 | [LICENSE](LICENSE) | MIT license |
 | [SECURITY.md](SECURITY.md) | Security reporting and distribution policy |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution and review process |
