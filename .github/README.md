@@ -1,41 +1,89 @@
-<img src="../site/ypsi.png" alt="" width="80">
+[![Ypsi. One menu. Every display. Free display controls for Mac.](../site/share.jpg)](https://ypsi.lab44.dev/)
 
 # Ypsi for Mac
 
-Ypsi is a free, open-source alternative to BetterDisplay for macOS 26 and later.
-Change brightness, warmth, resolution and refresh rate from the menu bar.
-Save a desk setup and restore it when you reconnect your screens.
+Make text larger for reading, warm the screen in the evening or switch your
+whole desk back to a saved layout. Ypsi puts these controls in the menu bar.
+It’s a free, [open-source](../LICENSE) alternative to BetterDisplay, with no
+account, analytics or paid features.
 
-[Try Ypsi](https://iammikehelsel.github.io/Ypsi-Display/) · [Supported Macs and displays](../docs/compatibility.md) · [Quick start](../docs/quickstart.md) · [MIT license](../LICENSE) · [Sponsor Ypsi](../SPONSORS.md)
-
-![Ypsi workspace with two displays, appearance controls and available resolutions](../site/workspace.webp)
+[Try the interactive demo](https://ypsi.lab44.dev/) · [Check your Mac and monitor](../docs/compatibility.md) · [Quick start](../docs/quickstart.md) · [Sponsor Ypsi](../SPONSORS.md)
 
 ## Install the source preview
 
-You’ll need macOS 26 or later and full Xcode 26 or later. A notarized app is still
-in testing. See [installation and test results](../README.md) or [all releases](https://github.com/IamMikeHelsel/Ypsi-Display/releases).
+<!-- latest-preview -->
 
-**Before you install**, read the [EULA and hardware risks](../EULA.txt).
-Running hardware at its limits or outside manufacturer recommendations can
-damage it. Some changes persist after you quit.
+**[Ypsi 1.1.0 preview 3](https://github.com/IamMikeHelsel/Ypsi-Display/releases/tag/source-1.1.0-preview.3)** · **Build 4** · [Source code](https://github.com/IamMikeHelsel/Ypsi-Display/tree/source-1.1.0-preview.3)
+
+Settings now shows the installed version and build number, with a link to release history. The website adds copyable Homebrew commands and a first-run guide.
+
+<!-- /latest-preview -->
+
+You’ll need **macOS 26 or later**, **full Xcode 26 or later** and
+[Homebrew](https://brew.sh/). Command Line Tools alone won’t work. Homebrew
+builds and signs the app on your Mac. A notarized download is still in testing.
+
+> [!WARNING]
+> Read the [EULA and hardware risks](../EULA.txt) before installing. Physical
+> settings can persist after you quit. Exceeding a monitor’s recommended limits
+> can damage it. If an input change hides the picture, use the monitor’s buttons
+> to switch back.
+
+[Review Ypsi’s formula](https://github.com/IamMikeHelsel/homebrew-ypsi/blob/main/Formula/ypsi.rb)
+first. The install command trusts that formula to run code with your permissions.
+Paste both lines into Terminal to install and launch Ypsi.
 
 ```sh
 brew install IamMikeHelsel/ypsi/ypsi
 ypsi
 ```
 
-[Try the short Homebrew command](https://github.com/IamMikeHelsel/homebrew-ypsi) · [Contribute](../CONTRIBUTING.md) · [Report a problem](https://github.com/IamMikeHelsel/Ypsi-Display/issues)
+[Update or uninstall](https://github.com/IamMikeHelsel/homebrew-ypsi) · [Build without Homebrew](../README.md#build-without-homebrew) · [All releases](https://github.com/IamMikeHelsel/Ypsi-Display/releases)
 
-## Project maintenance
+## Try it on your Mac
 
-The public repository accepts contributions without running pull requests on a
-maintainer Mac. Build and signing credentials stay outside this repository.
+1. Click the display icon in the menu bar. Move **Warmth** a little, then
+   choose **Reset all** to clear dimming and warmth on every screen.
+2. Choose **Open workspace** and select a display. Move the resolution slider
+   toward **Larger text**. Choose **Keep** within 15 seconds or let Ypsi try
+   to restore the previous mode. If that fails, choose **Revert** again.
+3. Use **Setups** to save the arrangement, modes and appearance of your desk.
+   For a presentation, create a temporary **Virtual display** and share just
+   that screen.
+
+[![Ypsi workspace showing two example displays, brightness, warmth and resolution controls](../site/workspace.webp)](../docs/quickstart.md)
+
+## How well will it work?
+
+Software dimming and warmth work independently of the monitor’s backlight.
+Physical controls require Apple silicon and a compatible DDC/CI connection.
+On an M4 Max Mac with a Dell U2720Q, we changed and restored backlight and
+contrast. The monitor ignored a volume change. Intel Macs, physical mirroring,
+input switching and wake recovery still need hands-on testing.
+[See compatibility and test results](../docs/compatibility.md).
+
+## Get help or pitch in
+
+- [Report a display issue](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml)
+  or [email support](mailto:mike@lab44.dev?subject=Ypsi%20support). Include
+  your Mac, macOS version, monitor and connection. Omit serial numbers and display IDs.
+- [Sponsor Ypsi or lend test hardware](../SPONSORS.md) to help cover more
+  Macs, monitors and docks. Every feature stays free.
+- [Contribute](../CONTRIBUTING.md) or [report a security issue privately](../SECURITY.md).
+
+<details>
+<summary>GitHub project files</summary>
+
+The [project map](../README.md#project) covers the app, tests and build tools.
+This folder holds GitHub settings and contribution resources.
 
 | File or folder | Purpose |
 |---|---|
-| README.md | Project settings and file inventory |
-| FUNDING.yml | Sponsor button for direct funding inquiries |
-| CODEOWNERS | Maintainer review routing |
-| ISSUE_TEMPLATE/ | Bug reports, feature requests and support links |
-| dependabot.yml | Weekly grouped GitHub Actions updates on testing |
-| workflows/ | Reusable verification recipe for trusted checkouts |
+| [README.md](README.md) | Repository welcome page and GitHub file inventory |
+| [FUNDING.yml](FUNDING.yml) | Sponsor button for voluntary funding inquiries |
+| [CODEOWNERS](CODEOWNERS) | Maintainer review routing |
+| [ISSUE_TEMPLATE/](ISSUE_TEMPLATE/README.md) | Bug reports, feature requests and support links |
+| [dependabot.yml](dependabot.yml) | Weekly grouped GitHub Actions updates on testing |
+| [workflows/](workflows/README.md) | Reusable verification for trusted checkouts |
+
+</details>

@@ -32,6 +32,7 @@ echo "Verification evidence: $run_dir"
 python3 -B site/test_site.py 2>&1 | tee "$run_dir/website.log"
 python3 -B Homebrew/test_tap.py 2>&1 | tee "$run_dir/homebrew.log"
 python3 -B scripts/test_package.py 2>&1 | tee "$run_dir/packaging.log"
+python3 -B scripts/test_preview.py 2>&1 | tee "$run_dir/preview.log"
 
 xcrun swift-format lint --strict --configuration .swift-format \
     --recursive Ypsi/Ypsi Ypsi/YpsiTests

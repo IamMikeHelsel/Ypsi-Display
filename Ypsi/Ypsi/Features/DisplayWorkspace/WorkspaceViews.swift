@@ -347,7 +347,18 @@ struct WorkspaceSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("General").font(.headline)
+            HStack {
+                Text(AppConfiguration.buildLabel())
+                    .font(.headline)
+                    .textSelection(.enabled)
+                Spacer()
+                if let url = AppConfiguration.releaseHistoryURL {
+                    Link(destination: url) {
+                        Label("Release history", systemImage: "arrow.up.right.square")
+                    }
+                    .help("View Ypsi releases on GitHub")
+                }
+            }
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle(
@@ -419,10 +430,7 @@ struct WorkspaceSettingsView: View {
             }
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
-                    let version =
-                        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
-                        as? String ?? ""
-                    Label("Ypsi " + version, systemImage: "info.circle").font(.headline)
+                    Label("About Ypsi", systemImage: "info.circle").font(.headline)
                     Text(
                         "Setups, favorites and preferences stay on this Mac. Exported setups include display identifiers."
                     )

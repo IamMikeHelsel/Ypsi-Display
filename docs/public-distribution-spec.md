@@ -52,6 +52,24 @@ formula trust and explain how to launch the app and report problems.
 - Preserve the stable download gate. Do not advertise the custom domain until
   it resolves over HTTPS and the intended public site loads there.
 
+### 6. Identify a build and publish a verified preview (P1)
+
+Show the release, actual Xcode build number, source link and changes on the
+repository welcome page and the root README. Testers should be able to match
+their installed version in Settings to the release they are reporting.
+
+- A maintainer prepares the two matching README sections and verifies the
+  reviewed public commit on a Mac. A new annotated source tag for that
+  exact commit authorizes automatic publication of one source prerelease.
+- Check both the local tag and GitHub's tag, the verified commit and the
+  public testing branch. Refuse moving tags, stable names, malformed notices
+  and mismatches. Compare archive bytes to the verified tree before posting.
+- Do not run public code in the publisher, pass a token to a build, publish
+  binaries or overwrite releases. Preserve the stable pointer. A local Mac
+  runs the publisher with its existing GitHub CLI account.
+- Test stale tags, bad archives, existing releases, retries and README
+  consistency. Keep Homebrew promotion behind a separate installation check.
+
 ## Edge cases and requirements
 
 - The public default branch must work before the first stable release.

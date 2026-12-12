@@ -1,80 +1,111 @@
-<img src="site/ypsi.png" alt="" width="80">
+<img src="site/ypsi.png" alt="" width="72" align="right">
 
 # Ypsi for Mac
 
-**Free, open-source display controls for macOS 26 and later.** Ypsi is an independent
-alternative to BetterDisplay for everyday tasks. Adjust brightness and warmth,
-switch resolutions or restore an entire desk from the menu bar. No account,
-tracking or paid features.
+**Free, open-source display controls for macOS 26 and later.** Ypsi is an
+independent alternative to BetterDisplay for everyday tasks. Adjust brightness
+and warmth, switch resolutions and recall a saved desk from your menu bar.
+Your settings stay on this Mac. No account, tracking or paid features.
 
-[Try Ypsi](https://iammikehelsel.github.io/Ypsi-Display/) · [Mac and display compatibility](docs/compatibility.md) · [Quick start](docs/quickstart.md) · [Release channels](docs/release-channels.md) · [MIT license](LICENSE) · [Sponsor Ypsi](SPONSORS.md)
-
-![Ypsi showing a Studio Display and a MacBook Pro, with appearance, resolution and monitor controls](site/workspace.webp)
+[Interactive demo](https://ypsi.lab44.dev/) · [Compatibility](docs/compatibility.md) · [Quick start](docs/quickstart.md) · [Release channels](docs/release-channels.md) · [MIT license](LICENSE) · [Sponsor Ypsi](SPONSORS.md)
 
 ## Get the source preview
 
-**Hardware risk.** Ypsi can help you run a screen at its limits or outside the
-manufacturer’s recommended settings. Changes can persist after quitting and
-may damage equipment. Read the [EULA and hardware risks](EULA.txt) before
-installing. Your [MIT license](LICENSE) rights are unchanged.
+<!-- latest-preview -->
 
-**Ypsi 1.1.0 is available as source.** You need full Xcode 26 or newer to build it.
-For a ready-to-open Mac app, follow [Releases](https://github.com/IamMikeHelsel/Ypsi-Display/releases).
-The first notarized binary is still in testing.
+**[Ypsi 1.1.0 preview 3](https://github.com/IamMikeHelsel/Ypsi-Display/releases/tag/source-1.1.0-preview.3)** · **Build 4** · [Source code](https://github.com/IamMikeHelsel/Ypsi-Display/tree/source-1.1.0-preview.3)
 
-With [Homebrew](https://github.com/IamMikeHelsel/homebrew-ypsi), use the full package name for the first install.
+Settings now shows the installed version and build number, with a link to release history. The website adds copyable Homebrew commands and a first-run guide.
+
+<!-- /latest-preview -->
+
+You need **macOS 26 or later** and **full Xcode 26 or later**. Command Line
+Tools alone won’t work. The first notarized app is still in testing. Follow
+[Releases](https://github.com/IamMikeHelsel/Ypsi-Display/releases) for updates.
+
+> [!WARNING]
+> Read the [EULA and hardware risks](EULA.txt) before installing. Physical
+> settings can persist after you quit. Exceeding a monitor’s recommended limits
+> can damage it. If an input change hides the picture, use the monitor’s buttons
+> to switch back.
+
+### Install with Homebrew
+
+Review [Ypsi’s formula](https://github.com/IamMikeHelsel/homebrew-ypsi/blob/main/Formula/ypsi.rb)
+before running it. Using its full name [trusts the individual formula](https://docs.brew.sh/Tap-Trust),
+allowing [Homebrew](https://brew.sh/) to run its code with your permissions.
+Paste both lines into Terminal to build the preview and launch the menu-bar app.
 
 ```sh
 brew install IamMikeHelsel/ypsi/ypsi
 ypsi
 ```
 
-Prefer to build it yourself? From a terminal on your Mac, run the following commands.
+Quit Ypsi before upgrading or uninstalling. See the [tap guide](https://github.com/IamMikeHelsel/homebrew-ypsi)
+for updates, removal and short-name installation.
+
+### Build without Homebrew
+
+To try the latest development code, clone the `testing` branch. It can include
+changes made since the tagged preview.
 
 ```sh
-git clone https://github.com/IamMikeHelsel/Ypsi-Display.git
+git clone --branch testing https://github.com/IamMikeHelsel/Ypsi-Display.git
 cd Ypsi-Display
 bash scripts/build-local.sh
 ```
 
-Run the printed `open` command. Both paths build for your Mac with a local
-signature and separate preferences from the distribution app. Quit Ypsi before switching copies.
-See [build and test instructions](docs/building.md).
+Run the printed `open` command. Both paths sign the app locally and keep its
+preferences separate from the Developer ID build. Quit Ypsi before switching copies.
+
+## Try it
+
+1. Click the display icon in your menu bar. Move **Brightness** or **Warmth**
+   to adjust the image. **Reset all** clears both effects on every screen.
+2. Choose **Open workspace** and select a display. Drag toward **Larger text**
+   or **More space** and release. Choose **Keep** within 15 seconds or wait
+   for Ypsi to restore the previous mode. If recovery fails, choose **Revert** again.
+3. Open **Setups** and choose **Save current**. A setup includes display modes,
+   layout and software appearance. Physical monitor settings stay separate.
+4. Close the workspace to keep Ypsi in the menu bar. Use the ellipsis menu to quit.
+
+![Workspace with two example screens, appearance sliders, resolutions and monitor controls](site/workspace.webp)
 
 ## What works on your desk?
 
 | Setup | Controls |
 |---|---|
-| Apple silicon Mac or [supported Intel Mac](docs/compatibility.md#check-your-mac) | Software dimming and warmth, available resolutions, refresh rates, favorites and saved setups |
-| Built-in or Apple external screen | Choose the modes macOS provides. Use macOS to change the physical backlight where available. |
-| Compatible DDC/CI monitor on Apple silicon | Check physical backlight, contrast, volume and input support separately. Docks and adapters can limit access. |
-| Two or more screens | Identify displays, arrange them, select a main screen, mirror or extend. Physical multi-screen acceptance is ongoing. |
-| Screen sharing | Create one temporary HiDPI desktop at 30 or 60 Hz on a compatible Mac with a screen attached. |
+| Apple silicon or [supported Intel Mac](docs/compatibility.md#check-your-mac) | Dim or warm the image, choose available resolutions and refresh rates, star favorite modes and save setups. |
+| Built-in or Apple external screen | Use macOS for the physical backlight where available. |
+| Compatible DDC/CI monitor on Apple silicon | Choose **Monitor controls → Check controls** to check backlight, contrast, volume and input separately. A dock or adapter can block access. |
+| Multiple screens | Identify and arrange displays, choose a main screen, mirror or extend the desktop. |
+| Screen sharing | Create a temporary HiDPI desktop at 30 or 60 Hz with a screen connected. |
 
-We verified backlight and contrast changes and restoration on a Dell U2720Q
-with an M4 Max. That monitor ignored a volume change. We also tested creating
-and removing a virtual desktop at both refresh rates. Intel execution, physical
-mirroring, input switching and wake recovery still need hands-on testing.
-[Read the full test notes](docs/compatibility.md#what-weve-tested).
+**Tested on hardware.** Using an M4 Max Mac, we changed and restored backlight
+and contrast on a Dell U2720Q. The monitor ignored a volume change.
+We also created and removed a virtual desktop at both refresh rates. Intel
+Macs, physical mirroring, input switching and wake recovery still need
+hands-on testing. [See the test notes](docs/compatibility.md#what-weve-tested).
 
-## Try it
+DDC and virtual screens depend on undocumented macOS interfaces that may
+change with OS updates. Ypsi uses the physical display modes macOS provides.
+HDR boosting and physical EDID overrides are outside its current scope.
 
-1. Select a screen. Use **Brightness** and **Warmth** for software appearance,
-   or **Monitor controls → Check controls** for physical controls.
-2. Drag toward **Larger text** or **More space** and release. Choose **Keep**
-   within 15 seconds, or let Ypsi restore the previous mode. Use **Revert**
-   to retry if the restore fails.
-3. Open **Setups** and save your desk. A setup includes modes, layout and
-   appearance. Monitor hardware values stay separate.
-4. Close the window to leave Ypsi in the menu bar. Use the ellipsis menu to quit.
+## Help and sponsorship
 
-Input changes can disconnect the Mac. Use the monitor’s buttons to switch back.
-DDC and virtual screens use undocumented macOS interfaces and can change with
-OS updates. Ypsi does not provide physical EDID overrides or HDR boosting.
+[Report a bug](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml)
+or [email support](mailto:mike@lab44.dev?subject=Ypsi%20support) with the Mac
+model, macOS version, monitor, connection and what happened. Leave out serial
+numbers and display IDs. [Report security issues privately](SECURITY.md).
+
+[Sponsor Ypsi or lend a display](SPONSORS.md) to help test more hardware.
+Sponsorship is optional. All features stay free.
 
 ## Project
 
-[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml) · [Report a security issue privately](SECURITY.md)
+To [contribute](CONTRIBUTING.md), use `testing` and run `bash scripts/verify.sh`
+with full Xcode and Python 3.9 or later. The [build guide](docs/building.md)
+covers app tests, website checks, packaging and release verification.
 
 | Path | Contents |
 |---|---|

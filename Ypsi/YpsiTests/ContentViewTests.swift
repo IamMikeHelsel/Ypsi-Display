@@ -3,6 +3,30 @@ import XCTest
 @testable import Ypsi
 
 final class ContentViewTests: XCTestCase {
+    func test_SettingsIdentifyTheInstalledBuildAndPublicReleaseHistory() throws {
+        let info = try XCTUnwrap(Bundle.main.infoDictionary)
+        let version = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)
+        let build = try XCTUnwrap(info["CFBundleVersion"] as? String)
+        XCTAssertEqual(AppConfiguration.buildLabel(), "Ypsi \(version) (build \(build))")
+        XCTAssertEqual(
+            AppConfiguration.releaseHistoryURL?.absoluteString,
+            "https://github.com/IamMikeHelsel/Ypsi-Display/releases")
+    }
+
+    func test_BuildLabelKeepsAvailableMetadataAndOmitsEmptyValues() {
+        XCTAssertEqual(
+            AppConfiguration.buildLabel(info: [
+                "CFBundleShortVersionString": " 2.1.0 ", "CFBundleVersion": " 37\n",
+            ]), "Ypsi 2.1.0 (build 37)")
+        XCTAssertEqual(
+            AppConfiguration.buildLabel(info: [
+                "CFBundleShortVersionString": "2.1.0", "CFBundleVersion": " ",
+            ]), "Ypsi 2.1.0")
+        XCTAssertEqual(
+            AppConfiguration.buildLabel(info: ["CFBundleVersion": "37"]), "Ypsi build 37")
+        XCTAssertEqual(AppConfiguration.buildLabel(info: [:]), "Ypsi · Version unavailable")
+    }
+
     func testSupportedPlatformIsMac() {
         XCTAssertEqual(AppConfiguration.supportedPlatform, .macOS)
     }

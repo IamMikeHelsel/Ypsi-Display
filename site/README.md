@@ -54,15 +54,17 @@ page and local assets, social image, sitemap, robots.txt and a `_headers` file.
 Use the rules in that file in the host configuration if it does not read them
 automatically. The Python development server does not apply these rules.
 
-The [public preview](https://iammikehelsel.github.io/Ypsi-Display/) uses only
+The [public preview](https://ypsi.lab44.dev/) uses only
 the `site` branch of the public repository. Keep the branch separate from
 source branches and include its inventory. The Pages host serves files directly
-and ignores `_headers`. Leave the `CNAME` file absent until DNS is ready.
+and ignores `_headers`. Keep the existing `CNAME` file, `.nojekyll` and
+branch README alongside the default custom-domain build. Update the checked-out
+`site` branch by fast-forward before copying files. Never replace its history.
 
 When the icon, wallpaper or headline changes, run `xcrun swift site/ShareCard.swift`
 on a Mac and visually review the refreshed `site/share.jpg` before publishing.
 
-For the GitHub Pages project path, run
+Only for a fallback without a custom domain, run
 `python3 -B site/build.py /tmp/ypsi-pages --github-pages`. Include the generated
 `.nojekyll` file at the root. The builder writes the project URL into the
 canonical link, sharing metadata, sitemap and robots.txt. Keep local assets and
@@ -84,8 +86,7 @@ with the app download and checksum. The hardware notice stays above the download
 Keep each published version immutable. Retain earlier verified downloads when
 replacing a public site so existing version links remain usable.
 
-At launch, add `ypsi.lab44.dev` to the host, use its DNS target for the `ypsi`
-record and confirm HTTPS. Check the root page, icons, demo, support address
+The `ypsi` alias points to `iammikehelsel.github.io`. Check the root page, icons, demo, support address
 (`mike@lab44.dev`), social image, notices and sitemap over HTTPS. Open
 [Sponsor Ypsi](https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/SPONSORS.md)
 while signed out to verify that visitors can see the contact instructions.

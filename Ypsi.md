@@ -5,12 +5,13 @@ and [compatibility guide](docs/compatibility.md).
 
 | Implemented feature | Source and tests |
 |---|---|
+| Version and build in Settings, automatic source previews | [Release channels](docs/release-channels.md), [publisher and tests](scripts/README.md) |
 | Offline license and hardware warnings | [Hardware notice spec](docs/hardware-notice-spec.md), [EULA](EULA.txt) and [MIT license](LICENSE) |
 | Inventory and mode selection | [App models](Ypsi/Ypsi/README.md), [native tests](Ypsi/YpsiTests/README.md) |
 | Quick controls, saved setups, appearance, recovery and virtual displays | [Display workspace](Ypsi/Ypsi/Features/DisplayWorkspace/README.md) |
 | Physical monitor controls | [Hardware service](Ypsi/Ypsi/Features/HardwareControl/README.md) |
 | Source previews and stable verification | [Distribution spec](docs/public-distribution-spec.md), [channel guide](docs/release-channels.md) |
-| [Interactive preview](https://iammikehelsel.github.io/Ypsi-Display/), Homebrew instructions and branded link preview | [Website and share card](site/README.md) |
+| [Interactive preview](https://ypsi.lab44.dev/), Homebrew instructions and branded link preview | [Website and share card](site/README.md) |
 
 [Support development](SPONSORS.md) through voluntary sponsorship or display testing. All app features stay free.
 

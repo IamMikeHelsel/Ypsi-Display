@@ -18,7 +18,7 @@ The code follows an **MVVM + Protocol-Injection** pattern:
 | `YpsiApp.swift` | `@main` entry point — owns one `DisplayWorkspace` shared by the workspace window and menu panel. Suppresses hardware/controller startup during XCTest runs and cleans up on quit. |
 | `ContentView.swift` | Workspace sidebar and shared appearance, display selection, recovery banners and app options. |
 | `Twilight.jpg` | Original Great Lakes illustration shared with the website. |
-| `AppConfiguration.swift` | Platform constants — `SupportedPlatform` enum, minimum macOS 26.0 version, and an `isSupported(_:on:)` helper used in tests and diagnostics. |
+| `AppConfiguration.swift` | Installed version and build label, public release history URL and macOS 26 compatibility checks. |
 | `DisplayModels.swift` | `DisplayInfo` value type — display ID, name, resolution, refresh rate, color space, main/built-in flags, and computed description helpers. Defines the `DisplayInventoryProviding` protocol. |
 | `DisplayInventoryProvider.swift` | `CoreGraphicsDisplayInventoryProvider` — enumerates online displays via `CGGetOnlineDisplayList`, reads `NSScreen` metadata, and returns sorted `[DisplayInfo]`. |
 | `DisplayStore.swift` | `DisplayStore` (`ObservableObject`) — holds `@Published displays` and delegates refresh to an injected `DisplayInventoryProviding` provider. |

@@ -8,9 +8,26 @@ enum SupportedPlatform: String {
 
 /// A centralized store for application-wide configuration and platform constraints.
 ///
-/// `AppConfiguration` defines the minimum system requirements and provides
-/// utility methods to validate platform compatibility.
+/// `AppConfiguration` provides build details and validates platform compatibility.
 enum AppConfiguration {
+    static let releaseHistoryURL = URL(
+        string: "https://github.com/IamMikeHelsel/Ypsi-Display/releases")
+
+    static func buildLabel(info: [String: Any] = Bundle.main.infoDictionary ?? [:]) -> String {
+        func value(_ key: String) -> String? {
+            guard let raw = info[key] as? String else { return nil }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+
+        switch (value("CFBundleShortVersionString"), value("CFBundleVersion")) {
+        case (let version?, let build?): return "Ypsi \(version) (build \(build))"
+        case (let version?, nil): return "Ypsi \(version)"
+        case (nil, let build?): return "Ypsi build \(build)"
+        case (nil, nil): return "Ypsi · Version unavailable"
+        }
+    }
+
     /// The primary platform targeted by this version of the application.
     static let supportedPlatform: SupportedPlatform = .macOS
 
