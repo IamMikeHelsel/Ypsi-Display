@@ -11,12 +11,14 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 HOST = "https://ypsi.lab44.dev/"
+PAGES_HOST = "https://iammikehelsel.github.io/Ypsi-Display/"
 NOTICES = {"EULA.txt": HERE.parent / "EULA.txt", "LICENSE.txt": HERE.parent / "LICENSE"}
 FILES = (
     "style.css",
     "demo.js",
     "icons.svg",
     "twilight.webp",
+    "share.jpg",
     "ypsi.png",
     "workspace.webp",
 )
@@ -70,7 +72,8 @@ def include_release(directory, html, archive):
     )
 
 
-def build(output, archive=None):
+def build(output, archive=None, *, github_pages=False):
+    host = PAGES_HOST if github_pages else HOST
     output = output.absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Choose a new output path. {output} already exists")
@@ -84,18 +87,21 @@ def build(output, archive=None):
             if not data.decode("utf-8").strip() or b"\x00" in data:
                 raise ValueError(f"Expected readable UTF-8 text in {source.name}")
             (public / name).write_bytes(data)
-        shutil.copyfile(HERE.parent / "Ypsi/Ypsi/Twilight.jpg", public / "twilight.jpg")
         html = (HERE / "index.html").read_text(encoding="utf-8")
+        if github_pages:
+            # The branch is already a complete static site. Skip Jekyll.
+            (public / ".nojekyll").touch()
+            html = html.replace(HOST, host)
         if archive:
             html = include_release(public, html, archive)
         (public / "index.html").write_text(html, encoding="utf-8")
         (public / "robots.txt").write_text(
-            f"User-agent: *\nAllow: /\nSitemap: {HOST}sitemap.xml\n"
+            f"User-agent: *\nAllow: /\nSitemap: {host}sitemap.xml\n"
         )
         (public / "sitemap.xml").write_text(
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-            f"<url><loc>{HOST}</loc></url></urlset>\n"
+            f"<url><loc>{host}</loc></url></urlset>\n"
         )
         (public / "_headers").write_text(
             "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n"
@@ -113,9 +119,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New output directory")
     parser.add_argument("--release", type=Path, help="Finalized notarized ZIP")
+    parser.add_argument(
+        "--github-pages",
+        action="store_true",
+        help="Build for the public GitHub Pages project path",
+    )
     args = parser.parse_args()
     try:
-        build(args.output, args.release)
+        build(args.output, args.release, github_pages=args.github_pages)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"Site staging failed: {error}")
     print("Release" if args.release else "Preview", "site staged at", args.output)

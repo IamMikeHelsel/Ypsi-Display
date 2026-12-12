@@ -35,6 +35,23 @@ Test a checksum-pinned source formula in a separate Homebrew prefix with Xcode
 and no writes to Applications. Prepare a separate stable cask with an exact
 release checksum. Validate that an unpublished ZIP never becomes a download.
 
+### 5. Share a preview with a friend (P1)
+
+A visitor arriving from a message can see what Ypsi does, check the Mac and
+Xcode requirements, read the hardware notice and copy a working installation
+command. Offer a separate path for the short Homebrew name, clearly label
+formula trust and explain how to launch the app and report problems.
+
+- Test the complete first install in an empty Homebrew prefix and the short
+  name after tap setup. Confirm the trusted formula, bundle and notice files.
+- Stage static assets with correct absolute sharing URLs for either the public
+  preview path or the custom domain. Publish only the web root on a dedicated
+  branch. Keep source, workflows, credentials and build archives out of it.
+- Check desktop, narrow-screen and keyboard use, links, copy feedback and the
+  simulated display controls over HTTPS. Keep the commands readable without JS.
+- Preserve the stable download gate. Do not advertise the custom domain until
+  it resolves over HTTPS and the intended public site loads there.
+
 ## Edge cases and requirements
 
 - The public default branch must work before the first stable release.

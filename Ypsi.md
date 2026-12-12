@@ -10,7 +10,7 @@ and [compatibility guide](docs/compatibility.md).
 | Quick controls, saved setups, appearance, recovery and virtual displays | [Display workspace](Ypsi/Ypsi/Features/DisplayWorkspace/README.md) |
 | Physical monitor controls | [Hardware service](Ypsi/Ypsi/Features/HardwareControl/README.md) |
 | Source previews and stable verification | [Distribution spec](docs/public-distribution-spec.md), [channel guide](docs/release-channels.md) |
-| Interactive demo | [Website](site/README.md) |
+| [Interactive preview](https://iammikehelsel.github.io/Ypsi-Display/), Homebrew instructions and branded link preview | [Website and share card](site/README.md) |
 
 [Support development](SPONSORS.md) through voluntary sponsorship or display testing. All app features stay free.
 

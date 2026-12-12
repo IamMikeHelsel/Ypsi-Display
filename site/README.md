@@ -5,15 +5,17 @@ Static website for https://ypsi.lab44.dev. Only the output of the build belongs 
 | File | Purpose |
 |---|---|
 | README.md | Build, release, test and deployment steps |
-| index.html | Product page with interactive preview, requirements, hardware notice, sponsorship and FAQ |
+| index.html | Product page with an interactive preview, Homebrew instructions, hardware notice, compatibility, feedback and FAQ |
 | style.css | Responsive typography, landscape, controls and accessibility |
-| demo.js | Page-only simulation of brightness, warmth and timed resolution previews |
+| demo.js | Page-only display simulation and clipboard buttons for visible installation commands |
+| ShareCard.swift | SwiftUI layout for link previews, rendered from the existing app icon and wallpaper |
+| share.jpg | Public 1200 × 630 link preview for messaging and social apps |
 | twilight.webp | Original twilight landscape shared with the Mac workspace |
 | workspace.webp | The real SwiftUI workspace rendered with two example displays by WorkspaceRenderTests |
 | icons.svg | Local subset of Lucide React 0.561.0 with the ISC and MIT notices embedded |
 | ypsi.png | App icon for the page and favicon |
-| build.py | Stage local assets and both notices, and verify optional release archives |
-| test_site.py | Regression tests for preview and release links, notices, sponsorship and archive handling |
+| build.py | Stage assets, notices and sharing metadata for the custom domain or GitHub Pages, and verify optional releases |
+| test_site.py | Regression tests for Homebrew instructions, public links, notices, sponsorship, host metadata and release archives |
 
 ## Preview
 
@@ -29,22 +31,44 @@ python3 -m http.server 8844 --bind 127.0.0.1 --directory /tmp/ypsi-site
 Open [the local preview](http://127.0.0.1:8844/). Select Evening and wait 15 seconds.
 The original scene should return. Choose Focus, keep it, try another resolution
 and revert. Reset restores Daylight. The demo operates on the page alone.
-With JavaScript disabled the overview, compatibility, support and FAQ still work.
-Choose **Get Ypsi**. Both the source preview and release put **Before you install**
+With JavaScript disabled the installation commands, compatibility, support and FAQ still work.
+Choose **Install with Homebrew** or **Get Ypsi**. Both the source preview and release put **Before you install**
 above the installation links. Check the local [EULA](../EULA.txt) and
 [MIT license](../LICENSE) links there and in the footer. The builder copies the
 authoritative files byte for byte as `EULA.txt` and `LICENSE.txt`. Serve both as
 `text/plain; charset=utf-8`. No acceptance or account is required to read them.
 
+On HTTPS or localhost, choose **Copy commands** and paste into a text editor.
+Check for the two lines in the [tap guide](https://github.com/IamMikeHelsel/homebrew-ypsi).
+Expand **Prefer brew install Ypsi?** and check the four lines there, including
+[trust for the individual formula](https://docs.brew.sh/Tap-Trust). The site
+never runs the commands. Check keyboard access, narrow screens and the manual
+copy fallback when the browser blocks clipboard access.
+
 ## Prepare for hosting
 
 Serve the **contents** of the output directory at the root of a static host.
-The default build links to the public source preview and Homebrew tap. It omits binary downloads. It contains the
+The default build shows the source preview, the Homebrew commands and the formula
+to review before installation. It omits binary downloads. It contains the
 page and local assets, social image, sitemap, robots.txt and a `_headers` file.
 Use the rules in that file in the host configuration if it does not read them
 automatically. The Python development server does not apply these rules.
 
-For a public build, first follow [the direct distribution process](../docs/building.md)
+The [public preview](https://iammikehelsel.github.io/Ypsi-Display/) uses only
+the `site` branch of the public repository. Keep the branch separate from
+source branches and include its inventory. The Pages host serves files directly
+and ignores `_headers`. Leave the `CNAME` file absent until DNS is ready.
+
+When the icon, wallpaper or headline changes, run `xcrun swift site/ShareCard.swift`
+on a Mac and visually review the refreshed `site/share.jpg` before publishing.
+
+For the GitHub Pages project path, run
+`python3 -B site/build.py /tmp/ypsi-pages --github-pages`. Include the generated
+`.nojekyll` file at the root. The builder writes the project URL into the
+canonical link, sharing metadata, sitemap and robots.txt. Keep local assets and
+notice links relative so they work under either path.
+
+For a stable release, first follow [the direct distribution process](../docs/building.md)
 on macOS. Keep the finalized archive and its adjacent `.zip.sha256` together.
 
 ```bash
@@ -53,7 +77,8 @@ python3 -B site/build.py /tmp/ypsi-public --release /tmp/Ypsi-Stable/Ypsi-v1.1.0
 
 The builder checks the staged bytes using [package.py](../scripts/package.py),
 including the checksum, version, signature, stapled ticket and Gatekeeper.
-Only a successful verification creates the requested output with download links.
+Only a successful verification replaces the source preview and Homebrew steps
+with the app download and checksum. The hardware notice stays above the download.
 Keep each published version immutable. Retain earlier verified downloads when
 replacing a public site so existing version links remain usable.
 

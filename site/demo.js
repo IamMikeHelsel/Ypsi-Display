@@ -107,3 +107,33 @@ document.addEventListener("visibilitychange", tick);
 paint();
 panel.hidden = false;
 document.querySelector("#demo-note").hidden = false;
+
+// The commands stay selectable when scripting or clipboard access is unavailable.
+if (navigator.clipboard?.writeText) {
+  for (const block of document.querySelectorAll(".commands")) {
+    const button = block.querySelector("button");
+    const code = block.querySelector("code");
+    const status = block.querySelector('[role="status"]');
+    const label = button.textContent;
+    let reset;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      clearTimeout(reset);
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = "Copied";
+        status.classList.add("sr-only");
+        status.textContent = "Commands copied.";
+        reset = setTimeout(() => {
+          button.textContent = label;
+          status.textContent = "";
+        }, 2500);
+      } catch {
+        button.textContent = label;
+        window.getSelection()?.selectAllChildren(code);
+        status.classList.remove("sr-only");
+        status.textContent = "Clipboard access was blocked. Copy the selected commands with ⌘C or the Copy menu.";
+      }
+    });
+  }
+}

@@ -6,7 +6,7 @@ Ypsi is a free, open-source alternative to BetterDisplay for macOS 26 and later.
 Change brightness, warmth, resolution and refresh rate from the menu bar.
 Save a desk setup and restore it when you reconnect your screens.
 
-[Supported Macs and displays](../docs/compatibility.md) · [Quick start](../docs/quickstart.md) · [MIT license](../LICENSE) · [Sponsor Ypsi](../SPONSORS.md)
+[Try Ypsi](https://iammikehelsel.github.io/Ypsi-Display/) · [Supported Macs and displays](../docs/compatibility.md) · [Quick start](../docs/quickstart.md) · [MIT license](../LICENSE) · [Sponsor Ypsi](../SPONSORS.md)
 
 ![Ypsi workspace with two displays, appearance controls and available resolutions](../site/workspace.webp)
 

@@ -153,25 +153,51 @@ li p { margin-top: 5px }
 figure { position: relative }
 figure img { width: 100%; border-radius: 16px; box-shadow: 0 29px 80px -23px #2d214d65, 0 0 0 1px #1007391a }
 .availability { background: #eeedf7 }
-.availability .wrap, .faq { grid-template-columns: 40% 1fr; align-items: start }
-.availability img { margin: -9px 0 16px -7px }
-.availability p { margin-top: 18px; max-width: 410px }
-.notice { margin-top: 24px; padding-left: 16px; border-left: 3px solid var(--violet) }
+.availability .wrap {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 6%; align-items: start;
+  padding-block: clamp(56px, 6vw, 90px);
+}
+.app-title { display: flex; align-items: center; gap: 12px }
+.app-title img { margin-left: -6px }
+.availability p { margin-top: 12px }
+.availability p a, .terms a { color: #483b9a; font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+.availability strong { font-weight: 600; color: var(--ink) }
+.notice { margin-top: 20px; padding-left: 16px; border-left: 3px solid var(--violet) }
 .notice h3 { font-size: 16px }
 .notice p { margin-top: 6px; font-size: 15px }
 .terms { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; font-size: 15px }
-.terms a { color: #483b9a; font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+.install { margin-top: 24px }
+.install p { margin-top: 8px; font-size: 15px }
+.commands {
+  margin-top: 14px; border-radius: 15px; background: var(--ink); color: white;
+  padding: 10px 18px 16px;
+}
+.command-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: #cbc9ea; font-size: 13px; font-weight: 550; margin-bottom: 6px;
+}
+.command-bar button {
+  color: white; min-width: 9.4em; min-height: 36px; background: #ffffff1f;
+  border: 1px solid #ffffff35; border-radius: 10px; padding: 6px 10px;
+}
+.command-bar button:hover { background: #ffffff36 }
+.commands code {
+  display: block; font: 14px/1.75 ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all;
+}
+.commands [role="status"]:not(.sr-only) { display: block; margin-top: 8px; color: #ffddc0; font-size: 14px }
+.install details { padding-block: 18px }
+.install summary { font-size: 16px }
+.first-run { margin-top: 36px }
 .availability .button { background: var(--ink); color: white; margin-top: 26px }
 .availability .button:hover { background: var(--violet) }
 .availability .button:focus-visible { outline-color: var(--ink) }
 .availability .checksum { display: inline-block; margin: 16px 0 0 16px; text-decoration: underline }
 .availability .more { display: flex; width: fit-content; align-items: center; gap: 5px; color: #483b9a; font-weight: 560; margin-top: 20px }
 .requirements { border-left: 1px solid #ceccde; padding-left: 12% }
-.requirements p { max-width: none }
-.requirements details { border-color: #ceccde }
-.requirements details p { padding-top: 0; margin-top: 12px }
-.requirements strong { font-weight: 600; color: var(--ink) }
-.faq { align-items: start }
+.availability details { border-color: #ceccde }
+.availability details p { padding-top: 0; max-width: none }
+.faq { grid-template-columns: 40% 1fr; align-items: start }
 .faq a, footer a:not(.brand) { display: inline-block; color: var(--violet); font-weight: 560 }
 .faq a { margin-top: 24px }
 details { border-bottom: 1px solid var(--edge); padding: 22px 0 }
@@ -219,7 +245,7 @@ footer nav a { padding-block: 3px }
   .intro p { max-width: 430px; margin: 20px auto 0; text-wrap: balance }
   .actions { justify-content: center; margin-top: 25px }
   .try { width: min(100%, 374px); min-width: 0; padding-top: 140px; text-align: left }
-  .features, .availability .wrap, .faq { grid-template-columns: 1fr; gap: 45px; padding-block: 65px }
+  .features, .availability .wrap, .faq { grid-template-columns: minmax(0, 1fr); gap: 45px; padding-block: 65px }
   .actions span { color: white; text-shadow: 0 1px 5px #471327 }
   .features br { display: none }
   .features h2 { text-wrap: initial }
@@ -238,6 +264,13 @@ footer nav a { padding-block: 3px }
   .landscape { bottom: 312px }
   li { gap: 12px }
   .faq, .features, .availability .wrap { gap: 34px }
+  .availability .wrap { padding-block: 38px }
+  .app-title { gap: 8px }
+  .app-title img { width: 52px }
+  .app-title h2 { font-size: clamp(31px, 9vw, 40px) }
+  .commands { padding-inline: 12px }
+  .commands code { font-size: clamp(12px, 3.5vw, 14px) }
+  .command-bar button { min-height: 44px }
 }
 @media (max-width: 380px) {
   nav { gap: 13px }

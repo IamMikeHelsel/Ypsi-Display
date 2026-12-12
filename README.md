@@ -7,7 +7,7 @@ alternative to BetterDisplay for everyday tasks. Adjust brightness and warmth,
 switch resolutions or restore an entire desk from the menu bar. No account,
 tracking or paid features.
 
-[Mac and display compatibility](docs/compatibility.md) · [Quick start](docs/quickstart.md) · [Release channels](docs/release-channels.md) · [MIT license](LICENSE) · [Sponsor Ypsi](SPONSORS.md)
+[Try Ypsi](https://iammikehelsel.github.io/Ypsi-Display/) · [Mac and display compatibility](docs/compatibility.md) · [Quick start](docs/quickstart.md) · [Release channels](docs/release-channels.md) · [MIT license](LICENSE) · [Sponsor Ypsi](SPONSORS.md)
 
 ![Ypsi showing a Studio Display and a MacBook Pro, with appearance, resolution and monitor controls](site/workspace.webp)
 

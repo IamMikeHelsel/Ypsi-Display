@@ -10,11 +10,14 @@
   <link rel="icon" href="ypsi.png" type="image/png">
   <link rel="apple-touch-icon" href="ypsi.png">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Ypsi — Display controls for Mac">
-  <meta property="og:description" content="One menu for every display. Try brightness, warmth and resolution in an interactive preview.">
+  <meta property="og:title" content="Ypsi — Free display controls for Mac">
+  <meta property="og:description" content="Try brightness, warmth and resolution in your browser, then install Ypsi on macOS 26 or later.">
   <meta property="og:url" content="https://ypsi.lab44.dev/">
-  <meta property="og:image" content="https://ypsi.lab44.dev/twilight.jpg">
-  <meta property="og:image:alt" content="A canoe on a lake beneath the setting sun">
+  <meta property="og:image" content="https://ypsi.lab44.dev/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ypsi. One menu. Every display. Free display controls for Mac.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" as="image" href="twilight.webp">
   <link rel="stylesheet" href="style.css">
@@ -38,7 +41,7 @@
         <h1>One menu.<br><em>Every display.</em></h1>
         <p>Adjust brightness, warmth, and resolution from your Mac’s menu bar. Save your whole desk as a setup and switch back in seconds.</p>
         <div class="actions">
-          <!-- primary --><a class="button" href="#features">Explore features <svg aria-hidden="true"><use href="icons.svg#ArrowDown"/></svg></a><!-- /primary -->
+          <!-- primary --><a class="button" href="#availability">Install with Homebrew <svg aria-hidden="true"><use href="icons.svg#ArrowDown"/></svg></a><!-- /primary -->
           <span>Free · macOS 26+</span>
         </div>
       </div>
@@ -106,10 +109,12 @@
   <section class="availability" id="availability">
     <div class="wrap">
       <div>
-        <img src="ypsi.png" loading="lazy" width="84" height="84" alt="">
-        <h2>Ypsi for Mac</h2>
-        <p>Free and open source. No account, subscriptions or paid features.</p>
-        <!-- availability --><p>The source preview builds on your Mac with Xcode 26 or later. The first notarized download is still in testing.</p><!-- /availability -->
+        <div class="app-title">
+          <img src="ypsi.png" loading="lazy" width="68" height="68" alt="">
+          <h2>Ypsi for Mac</h2>
+        </div>
+        <p>Free and open source. No account or paid features.</p>
+        <!-- availability --><p>This source preview builds on your Mac. You’ll need <strong>macOS 26+</strong>, <a href="https://brew.sh/">Homebrew</a> and <strong>full Xcode 26 or later</strong>. Command Line Tools alone won’t work. A notarized download is still in testing.</p><!-- /availability -->
         <div class="notice">
           <h3>Before you install</h3>
           <p>Exceeding your monitor’s recommended limits can damage it. Quitting clears dimming and warmth, but hardware changes can persist. If switching inputs hides the picture, use the monitor’s buttons to switch back.</p>
@@ -118,8 +123,32 @@
             <a href="LICENSE.txt">MIT license</a>
           </div>
         </div>
-        <!-- install --><a class="button" href="https://github.com/IamMikeHelsel/Ypsi-Display">View on GitHub <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
-        <a class="more" href="https://github.com/IamMikeHelsel/homebrew-ypsi">Build with Homebrew <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a><!-- /install -->
+        <!-- install -->
+        <div class="install">
+          <h3>Install and launch</h3>
+          <p><a href="https://github.com/IamMikeHelsel/homebrew-ypsi/blob/main/Formula/ypsi.rb">Review the Ypsi formula</a> first. Both methods <a href="https://docs.brew.sh/Tap-Trust">trust just this formula</a>, so Homebrew can run its code with your permissions.</p>
+          <p>Paste both lines into Terminal. The first installs Ypsi and the second opens it.</p>
+          <div class="commands">
+            <div class="command-bar">Terminal<button type="button" hidden>Copy commands</button></div>
+            <code>brew install IamMikeHelsel/ypsi/ypsi
+ypsi</code>
+            <span role="status" class="sr-only"></span>
+          </div>
+          <details>
+            <summary>Prefer brew install Ypsi?</summary>
+            <p>Use these lines instead. On Homebrew 6 or later, add Ypsi’s tap and trust the formula before installing by its short name.</p>
+            <div class="commands">
+              <div class="command-bar">Terminal<button type="button" hidden>Copy commands</button></div>
+              <code>brew tap IamMikeHelsel/ypsi
+brew trust --formula IamMikeHelsel/ypsi/ypsi
+brew install Ypsi
+ypsi</code>
+              <span role="status" class="sr-only"></span>
+            </div>
+          </details>
+          <a class="more" href="https://github.com/IamMikeHelsel/homebrew-ypsi">Update or uninstall Ypsi <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+        </div>
+        <!-- /install -->
       </div>
       <div class="requirements">
         <h3>Will it work with my Mac?</h3>
@@ -137,6 +166,12 @@
           <p>We verified a temporary HiDPI desktop at 30 and 60 Hz. Virtual screens and monitor controls depend on undocumented macOS features. Physical multi-screen mirroring and wake recovery still need testing.</p>
         </details>
         <a class="more" href="https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/docs/compatibility.md">Full compatibility guide <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+        <div class="first-run">
+          <h3>Try it on your Mac</h3>
+          <p>Click the display icon in your menu bar. Move <strong>Warmth</strong> a little, then choose <strong>Reset all</strong> to clear dimming and warmth on every display.</p>
+          <p><a href="mailto:mike@lab44.dev?subject=Ypsi%20feedback">Send feedback</a> or <a href="https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml">report a bug</a>. Include your Mac model, macOS version, monitor and connection. Leave out serial numbers and display IDs.</p>
+          <a class="more" href="https://github.com/IamMikeHelsel/Ypsi-Display">View source on GitHub <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
+        </div>
       </div>
     </div>
   </section>

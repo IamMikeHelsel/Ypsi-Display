@@ -28,6 +28,12 @@ class SiteTests(unittest.TestCase):
         self.assertIn('href="https://github.com/IamMikeHelsel/Ypsi-Display"', html)
         self.assertIn('href="https://github.com/IamMikeHelsel/homebrew-ypsi"', html)
         self.assertIn("Xcode 26", html)
+        self.assertIn('property="og:image" content="' + build.HOST + 'share.jpg"', html)
+        self.assertEqual(
+            (self.output / "share.jpg").read_bytes(),
+            (build.HERE / "share.jpg").read_bytes(),
+        )
+        self.assertFalse((self.output / "ShareCard.swift").exists())
         self.assertNotIn("Download for Mac", html)
         self.assertIn('rel="canonical" href="' + build.HOST, html)
         self.assertEqual(
@@ -37,7 +43,6 @@ class SiteTests(unittest.TestCase):
                 "EULA.txt",
                 "LICENSE.txt",
                 "index.html",
-                "twilight.jpg",
                 "robots.txt",
                 "sitemap.xml",
                 "_headers",
@@ -63,6 +68,63 @@ class SiteTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             build.build(self.output)
 
+    def test_preview_explains_and_exposes_both_install_methods_without_scripts(self):
+        build.build(self.output)
+        html = (self.output / "index.html").read_text()
+        self.assertIn(
+            'href="#availability">Install with Homebrew',
+            html[: html.index('id="demo"')],
+        )
+        panel = html[html.index('id="availability"') : html.index('id="faq"')]
+        first, alternate = panel.split("<summary>Prefer brew install Ypsi?</summary>")
+        self.assertIn("<details>", first)
+        for text in (
+            "source preview",
+            "macOS 26+",
+            'href="https://brew.sh/"',
+            "full Xcode 26",
+            "Command Line Tools alone",
+            "homebrew-ypsi/blob/main/Formula/ypsi.rb",
+            "https://docs.brew.sh/Tap-Trust",
+            "run its code with your permissions",
+        ):
+            self.assertIn(text, first[: first.index("<code>")])
+        self.assertIn("<code>brew install IamMikeHelsel/ypsi/ypsi\nypsi</code>", first)
+        self.assertIn(
+            "<code>brew tap IamMikeHelsel/ypsi\n"
+            "brew trust --formula IamMikeHelsel/ypsi/ypsi\n"
+            "brew install Ypsi\nypsi</code>",
+            alternate[: alternate.index("</details>")],
+        )
+        for method in (first, alternate):
+            self.assertIn("hidden>Copy commands</button>", method)
+            self.assertIn('role="status"', method)
+        self.assertIn("display icon in your menu bar", panel)
+        self.assertIn("mailto:mike@lab44.dev?subject=Ypsi%20feedback", panel)
+        self.assertIn("/Ypsi-Display/issues/new?template=bug_report.yml", panel)
+
+    def test_github_pages_uses_project_path_and_relative_assets(self):
+        build.build(self.output, github_pages=True)
+        html = (self.output / "index.html").read_text()
+        self.assertTrue((self.output / ".nojekyll").is_file())
+        self.assertNotIn(build.HOST, html)
+        self.assertNotRegex(html, r'(?:src|href)="/')
+        self.assertIn('rel="canonical" href="' + build.PAGES_HOST + '"', html)
+        self.assertIn('property="og:url" content="' + build.PAGES_HOST + '"', html)
+        self.assertIn(
+            'property="og:image" content="' + build.PAGES_HOST + 'share.jpg"', html
+        )
+        self.assertIn(
+            "Sitemap: " + build.PAGES_HOST + "sitemap.xml",
+            (self.output / "robots.txt").read_text(),
+        )
+        self.assertEqual(
+            ElementTree.parse(self.output / "sitemap.xml").findtext(".//{*}loc"),
+            build.PAGES_HOST,
+        )
+        self.assertIn("brew install IamMikeHelsel/ypsi/ypsi", html)
+        self.assertFalse((self.output / "downloads").exists())
+
     @patch("build.subprocess.run")
     def test_terms_precede_install_and_sponsorship_is_optional(self, run):
         for archive in (None, self.archive):
@@ -73,7 +135,7 @@ class SiteTests(unittest.TestCase):
                 build.build(folder, archive)
                 html = (folder / "index.html").read_text()
                 install = (
-                    'href="https://github.com/IamMikeHelsel/Ypsi-Display"'
+                    "brew install IamMikeHelsel/ypsi/ypsi"
                     if archive is None
                     else f'href="downloads/{archive.name}"'
                 )
@@ -156,8 +218,16 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(command[3].name, self.archive.name)
         self.assertNotEqual(command[3], self.archive)
         html = (self.output / "index.html").read_text()
-        self.assertNotIn("source preview builds", html)
-        self.assertNotIn("Build with Homebrew", html)
+        for preview_only in (
+            "source preview",
+            "Xcode 26",
+            "Homebrew",
+            "brew install",
+            "brew trust",
+            "homebrew-ypsi",
+            "Copy commands",
+        ):
+            self.assertNotIn(preview_only, html)
         self.assertIn("docs/compatibility.md", html)
         self.assertIn('href="#availability">Get Ypsi for Mac', html)
         self.assertEqual(html.count('href="downloads/Ypsi-v1.0.0.zip"'), 1)
