@@ -5,9 +5,11 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import plistlib
 from pathlib import Path
 import re
+import sys
 import subprocess
 import tarfile
 import tempfile
@@ -44,6 +46,69 @@ def replace_block(text, value):
     return text[: text.index(START)] + value + text[text.index(END) + len(END) :]
 
 
+PRIVATE_NAMES = {
+    ".env",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    "credentials.json",
+    "secrets.json",
+    "secrets.xcconfig",
+    "id_rsa",
+    "id_ed25519",
+    "unfinishedpreview.json",
+}
+PRIVATE_SUFFIXES = (
+    ".p8",
+    ".p12",
+    ".pfx",
+    ".pem",
+    ".key",
+    ".keychain",
+    ".keychain-db",
+    ".mobileprovision",
+    ".provisionprofile",
+)
+PRIVATE_CONTENT = re.compile(
+    rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----"
+    rb"|\b(?:github_pat_[A-Za-z0-9_]{40,}|gh[pousr]_[A-Za-z0-9]{36,})"
+    rb"|https?://[^/\s:@]+:[^/\s@]+@"
+)
+
+
+def check_source(path, stream):
+    # Refuse even an empty signing file. Keep names and matched bytes out of logs.
+    for part in Path(path).parts:
+        name = part.casefold()
+        if (
+            name in PRIVATE_NAMES
+            or name.endswith(PRIVATE_SUFFIXES)
+            or (name.startswith(".env.") and name != ".env.example")
+        ):
+            raise ValueError("Private file in source. Check credentials and recovery records.")
+    tail = b""
+    for chunk in iter(lambda: stream.read(65536), b""):
+        block = tail + chunk
+        require(not PRIVATE_CONTENT.search(block), "Possible credential in source. Review locally.")
+        tail = block[-1024:]
+        yield chunk
+
+
+def check_checkout(repo):
+    for path in git(repo, "ls-files", "-z").split("\0"):
+        if path:
+            source = repo / path
+            require(not source.is_symlink() and source.is_file(), "Expected regular tracked files")
+            with source.open("rb") as stream:
+                for _ in check_source(path, stream):
+                    pass
+
+
+def command_environment(*extra):
+    names = ("HOME", "PATH", "LANG", "LC_ALL", "TMPDIR", *extra)
+    return {name: os.environ[name] for name in names if name in os.environ}
+
+
 def validate_archive(data, files):
     """Compare GitHub's compressed archive against local Git blobs without extracting."""
     seen = set()
@@ -63,7 +128,7 @@ def validate_archive(data, files):
             )
             digest = hashlib.sha1(f"blob {item.size}\0".encode())
             with archive.extractfile(item) as handle:
-                for chunk in iter(lambda: handle.read(65536), b""):
+                for chunk in check_source(name, handle):
                     digest.update(chunk)
             require(digest.hexdigest() == files[name], f"Archive mismatch for {name}")
             seen.add(name)
@@ -72,7 +137,11 @@ def validate_archive(data, files):
 
 def git(repo, *args):
     return subprocess.check_output(
-        ["git", "-C", str(repo), "-c", "core.fsmonitor=false", *args], text=True, timeout=30
+        ["git", "-C", str(repo), "-c", "core.fsmonitor=false", *args],
+        text=True,
+        timeout=30,
+        env=command_environment(),
+        stderr=subprocess.PIPE,
     ).rstrip("\n")
 
 
@@ -158,7 +227,11 @@ def github(path, payload=None):
         args += ["--method", "POST", "--input", "-"]
     return json.loads(
         subprocess.check_output(
-            args, input=json.dumps(payload).encode() if payload else None, timeout=60
+            args,
+            input=json.dumps(payload).encode() if payload else None,
+            timeout=60,
+            env=command_environment("GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN"),
+            stderr=subprocess.PIPE,
         )
     )
 
@@ -195,17 +268,22 @@ def source_digest(repo, tag, commit):
     data = subprocess.check_output(
         [
             "/usr/bin/curl",
+            "--disable",
             "--fail",
             "--silent",
             "--show-error",
             "--location",
             "--proto",
             "=https",
+            "--proto-redir",
+            "=https",
             "--max-time",
             "90",
             f"{URL}/archive/refs/tags/{tag}.tar.gz",
         ],
         timeout=100,
+        env=command_environment(),
+        stderr=subprocess.PIPE,
     )
     validate_archive(data, files)
     return hashlib.sha256(data).hexdigest()
@@ -285,14 +363,17 @@ def publish(repo, receipt):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "verify", "publish"))
+    parser.add_argument("command", choices=("prepare", "check", "verify", "publish"))
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--number", type=int)
     parser.add_argument("--summary")
     args = parser.parse_args()
     repo = args.repo.resolve()
     receipt = repo / ".git/ypsi-preview-verified"
-    if args.command == "prepare":
+    if args.command == "check":
+        check_checkout(repo)
+        print("Tracked-file credential checks passed.")
+    elif args.command == "prepare":
         if not args.number or not args.summary:
             parser.error("prepare needs --number N --summary TEXT")
         prepare(repo, args.number, args.summary)
@@ -303,4 +384,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
+        if "publish" not in sys.argv[1:]:
+            raise
+        # Untrusted archive paths and CLI diagnostics must not enter the agent log.
+        sys.exit(
+            f"Preview publication stopped ({type(error).__name__}). Check the tag and receipt."
+        )

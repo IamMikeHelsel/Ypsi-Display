@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build a development copy with a local signature and isolated preferences.
 set -euo pipefail
+umask 077
 unset CDPATH
 if [ "$#" -gt 1 ]; then
     echo "Usage: scripts/build-local.sh [new-build-directory]" >&2

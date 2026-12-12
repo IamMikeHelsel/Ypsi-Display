@@ -27,6 +27,28 @@ Package.resolved
 Packages/
 .netrc
 
+# Local credentials, Apple signing material and private recovery records
+.env
+.env.*
+!.env.example
+.npmrc
+.pypirc
+credentials.json
+secrets.json
+Secrets.xcconfig
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.keychain
+*.keychain-db
+*.mobileprovision
+*.provisionprofile
+id_rsa
+id_ed25519
+UnfinishedPreview.json
+
 # macOS system files
 .DS_Store
 .AppleDouble

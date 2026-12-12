@@ -175,7 +175,7 @@ def package(directory, tag, *, release):
 
 
 def build(directory, tag):
-    directory.mkdir()
+    directory.mkdir(mode=0o700)
     archive = directory / "Ypsi.xcarchive"
     log = directory / "build.log"
     print(f"Building Ypsi. Log at {log}", flush=True)

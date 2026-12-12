@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+umask 077
+unset CDPATH
 
 if [ "$#" -gt 1 ]; then
     echo "Usage: scripts/verify.sh [new-output-directory]" >&2
@@ -29,6 +31,7 @@ echo "Verification evidence: $run_dir"
     sw_vers
 } > "$run_dir/environment.txt"
 
+python3 -I scripts/preview.py check
 python3 -B site/test_site.py 2>&1 | tee "$run_dir/website.log"
 python3 -B Homebrew/test_tap.py 2>&1 | tee "$run_dir/homebrew.log"
 python3 -B scripts/test_package.py 2>&1 | tee "$run_dir/packaging.log"

@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import tarfile
@@ -37,6 +38,68 @@ def archive(entries):
                     member.linkname = f"{ROOT}/LICENSE"
                 tar.addfile(member)
     return data.getvalue()
+
+
+class CredentialGuardTests(unittest.TestCase):
+    def test_private_paths_refused_even_when_empty(self):
+        for name in (
+            "docs/.env.local",
+            "AuthKey.p8",
+            "Release.P12",
+            "private.key",
+            "Secrets.xcconfig",
+            "User/UnfinishedPreview.json",
+            "nested/.netrc",
+        ):
+            with self.subTest(path=name), self.assertRaises(ValueError):
+                list(preview.check_source(name, io.BytesIO()))
+        self.assertEqual(list(preview.check_source(".env.example", io.BytesIO())), [])
+
+    def test_secret_split_across_chunks_is_refused_without_echoing_it(self):
+        for value in (
+            b"-----BEGIN " + b"PRIVATE KEY-----",
+            b"ghp" + b"_" + b"Q" * 36,
+            b"https://" + b"name" + b":sample@invalid.example",
+        ):
+            stream = io.BytesIO(b" " * 65534 + value)
+            with self.assertRaises(ValueError) as raised:
+                list(preview.check_source("file.txt", stream))
+            self.assertNotIn(value.decode(), str(raised.exception))
+
+    def test_archive_rejects_signing_material_even_when_git_blob_matches(self):
+        for name in ("Signing.pfx", "config/.env", "App.keychain-db"):
+            contents = b"fixture"
+            with self.assertRaises(ValueError):
+                preview.validate_archive(
+                    archive([(ROOT + "/" + name, contents)]), {name: blob_id(contents)}
+                )
+
+    @patch.dict(os.environ, {"GH_DEBUG": "api", "GIT_TRACE": "1", "GH_TOKEN": "fixture"})
+    def test_only_github_cli_receives_explicit_auth_and_no_debug_trace(self):
+        with patch("preview.subprocess.check_output", return_value=b"{}") as request:
+            preview.github("releases")
+            self.assertEqual(request.call_args.kwargs["env"]["GH_TOKEN"], "fixture")
+            self.assertNotIn("GH_DEBUG", request.call_args.kwargs["env"])
+            request.return_value = "text"
+            preview.git(Path("."), "status")
+            self.assertNotIn("GH_TOKEN", request.call_args.kwargs["env"])
+            self.assertNotIn("GIT_TRACE", request.call_args.kwargs["env"])
+
+    def test_curl_ignores_local_config_and_auth(self):
+        data = archive([(ROOT + "/file", b"data")])
+        tree = "100644 blob " + blob_id(b"data") + "\tfile\0"
+        with (
+            patch("preview.git", return_value=tree),
+            patch.dict(os.environ, {"GH_TOKEN": "fixture"}),
+            patch("preview.subprocess.check_output", return_value=data) as request,
+        ):
+            self.assertEqual(
+                preview.source_digest(Path("."), TAG, "a" * 40), hashlib.sha256(data).hexdigest()
+            )
+            args = request.call_args.args[0]
+            self.assertEqual(args[1], "--disable")
+            self.assertEqual(args[args.index("--proto-redir") + 1], "=https")
+            self.assertNotIn("GH_TOKEN", request.call_args.kwargs["env"])
 
 
 class ArchiveTests(unittest.TestCase):
@@ -222,8 +285,10 @@ class PublicationTests(unittest.TestCase):
             ("remote_oid", "c" * 40),
             ("remote_head", "c" * 40),
         ]:
-            with self.subTest(mismatch=key), patch.object(self, key, value), self.assertRaises(
-                ValueError
+            with (
+                self.subTest(mismatch=key),
+                patch.object(self, key, value),
+                self.assertRaises(ValueError),
             ):
                 preview.publish(self.repo, self.receipt)
         self.assertFalse(self.writes)
@@ -241,9 +306,10 @@ class PublicationTests(unittest.TestCase):
     def test_failed_read_or_archive_cannot_publish(self):
         with patch("preview.github", side_effect=OSError("offline")), self.assertRaises(OSError):
             preview.publish(self.repo, self.receipt)
-        with patch(
-            "preview.source_digest", side_effect=ValueError("bad archive")
-        ), self.assertRaises(ValueError):
+        with (
+            patch("preview.source_digest", side_effect=ValueError("bad archive")),
+            self.assertRaises(ValueError),
+        ):
             preview.publish(self.repo, self.receipt)
         self.assertFalse(self.writes)
         self.assertTrue(self.receipt.is_file())
