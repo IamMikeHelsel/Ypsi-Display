@@ -11,7 +11,7 @@ for changes. Only verified, static website files belong here.
 | demo.js | Interactive preview and install helpers |
 | style.css | Responsive styles |
 | twilight.webp | Lake background |
-| twilight.jpg | Link preview artwork |
+| share.jpg | Branded 1200 × 630 Ypsi link preview |
 | workspace.webp | Display workspace preview |
 | icons.svg | Interface symbols |
 | ypsi.png | Ypsi icon |
