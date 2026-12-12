@@ -11,6 +11,8 @@ and [compatibility guide](docs/compatibility.md).
 | Source previews and stable verification | [Distribution spec](docs/public-distribution-spec.md), [channel guide](docs/release-channels.md) |
 | Interactive demo | [Website](site/README.md) |
 
+[Support development](SPONSORS.md) through voluntary sponsorship or display testing. All app features stay free.
+
 ## Pending
 
 The first notarized stable app and corresponding binary cask require release
