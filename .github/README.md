@@ -72,9 +72,10 @@ input switching and wake recovery still need hands-on testing.
 
 ## Get help or pitch in
 
-- [Report a display issue](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml)
-  or [email support](mailto:mike@lab44.dev?subject=Ypsi%20support). Include
-  your Mac, macOS version, monitor and connection. Omit serial numbers and display IDs.
+- [Report a display issue](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml),
+  share a [hardware compatibility report](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=hardware_report.yml),
+  or [email support](mailto:mike@lab44.dev?subject=Ypsi%20support). Use
+  **Settings → Copy support report** to omit serial numbers, display IDs, display names, setup names and file paths.
 - [Sponsor Ypsi or lend test hardware](../SPONSORS.md) to help cover more
   Macs, monitors and docks. Every feature stays free.
 - [Contribute](../CONTRIBUTING.md) or [report a security issue privately](../SECURITY.md).
@@ -90,7 +91,7 @@ This folder holds GitHub settings and contribution resources.
 | [README.md](README.md) | Repository welcome page and GitHub file inventory |
 | [FUNDING.yml](FUNDING.yml) | Sponsor button for voluntary funding inquiries |
 | [CODEOWNERS](CODEOWNERS) | Maintainer review routing |
-| [ISSUE_TEMPLATE/](ISSUE_TEMPLATE/README.md) | Bug reports, feature requests and support links |
+| [ISSUE_TEMPLATE/](ISSUE_TEMPLATE/README.md) | Bug reports (`bug_report.yml`), hardware compatibility reports (`hardware_report.yml`), feature requests and support links |
 | [dependabot.yml](dependabot.yml) | Weekly grouped GitHub Actions updates on testing |
 | [workflows/](workflows/README.md) | Reusable verification for trusted checkouts |
 

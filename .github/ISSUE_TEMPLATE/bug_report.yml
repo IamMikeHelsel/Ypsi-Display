@@ -6,7 +6,16 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [compatibility guide](https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/docs/compatibility.md) first. Omit serial numbers, display IDs, full setup exports and personal data.
+        Check the [compatibility guide](https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/docs/compatibility.md) first. In Ypsi, choose **Settings → Copy support report** to include a redacted summary below—it omits serial numbers, display IDs, display names, setup names, and file paths. Do not paste serial numbers, display IDs, full setup exports, or `UnfinishedPreview.json`.
+
+  - type: textarea
+    id: support-report
+    attributes:
+      label: Redacted support report (optional)
+      description: Output from **Settings → Copy support report**. Leave out serial numbers, display IDs, setup exports, and personal data.
+      render: text
+    validations:
+      required: false
 
   - type: textarea
     id: description

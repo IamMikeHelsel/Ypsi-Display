@@ -6,13 +6,16 @@ choose the Ypsi scheme and run. CLI build commands are in the [README](../README
 ## Displays
 
 Click the menu-bar display icon. Pick a size or a starred mode. Ypsi shows up to six
-alternative sizes, favoring stars and sizes near the current one. Choose **Open workspace**
+alternative sizes, favoring stars and sizes near the current one. Choose **Refresh displays**
+to rescan connected screens after plugging or unplugging hardware. Choose **Open workspace**
 for the full list. **Identify** appears when you have more than one screen. **Setups**
 appears in the menu after you save your first setup in the workspace.
 
 Select a screen in the sidebar. **Brightness** dims the image to a minimum of 15%;
-**Warmth** adds a warm tint. These software effects do not change the hardware backlight
-or calibrated white point. Link the sliders across screens in Settings.
+**Warmth** adds a warm tint. Quick **Appearance presets** (**Daylight**, **Evening**,
+**Dim**) jump directly to balanced software values. These software effects do not
+change the hardware backlight or calibrated white point. Link the sliders across screens
+in Settings.
 
 The resolution slider runs from **Larger text** on the left to **More space** on the right.
 Dragging updates the proposed size. Release to preview it. The slider preserves screen
@@ -33,14 +36,17 @@ selection and mirror/extend. Those changes use the same timed confirmation flow.
 **Match workspace size** matches logical width, not physical pixels per inch.
 
 On an external monitor, choose **Monitor controls → Check controls** to read DDC/CI
-values. Backlight, Contrast and Volume appear when the monitor reports a valid
-range. Values update from readback after you release a slider. Enable DDC/CI in the
-monitor's on-screen menu if needed. The current backend requires Apple Silicon.
+values. Backlight, Contrast, Volume and **Mute** (VCP `0x8D`) appear when the monitor
+reports a valid, supported range. Values update from readback after you release a slider
+or toggle mute. Enable DDC/CI in the monitor's on-screen menu if needed. The current
+backend requires Apple Silicon.
 
-**Input source** accepts a monitor-documented decimal or hexadecimal code and asks for
-confirmation. Switching can disconnect this Mac; use the monitor's buttons to return.
-Hardware settings remain on the monitor after quitting and are not part of saved setups,
-reconnect restoration, software shortcuts or **Reset dimming & warmth**.
+**Input source** lists standard MCCS input presets alongside raw decimal or hexadecimal
+input. USB-C has no universal MCCS code, so enter your monitor's documented code if a
+preset does not match. Switching asks for explicit confirmation and can disconnect this
+Mac; keep the monitor's buttons within reach to return. Hardware settings remain on the
+monitor after quitting and are not part of saved setups, reconnect restoration, software
+shortcuts or **Reset dimming & warmth**.
 
 ## Virtual display
 
@@ -62,7 +68,10 @@ contain display identities, modes, layout, mirrors and appearance. **Preview set
 that every required display and mode is available, then previews the complete setup.
 
 Use a setup’s ellipsis menu to rename it, replace it with the current configuration
-after confirmation, or delete it. Updating preserves the backup identifier.
+after confirmation, move it with **Move Up** or **Move Down**, or delete it. Updating
+preserves the backup identifier. Reordering sets menu order and controls which setups
+occupy the **Control–Option–Command–1 / 2 / 3** shortcut slots. Each setup displays a
+status indicator marking the **Current** desk or flagging unavailable displays or modes.
 
 **Export…** writes a versioned JSON file. **Import…** validates and merges setups by their
 IDs; it never applies them automatically. The maximum backup size is 1 MB and the maximum
@@ -89,6 +98,10 @@ one. The app does not enable login launch or global shortcuts without a user sel
 **Restore this display’s settings on reconnect** is an opt-in per-display setting. It records
 the current confirmed mode and appearance. Later changes are recorded only when confirmed;
 unsupported or unavailable modes are skipped. Ypsi skips automatic resolution changes for mirrored displays. Turn it off to leave new connections alone.
+
+Choose **Preview support report** or **Copy support report** in **Settings** to inspect
+or copy an offline, redacted diagnostic summary. It omits serial numbers, display IDs,
+display names, setup names and file paths, and never probes the DDC/CI bus.
 
 Close the workspace to continue using the menu-bar panel. Use the ellipsis menu to quit.
 Dimming/warmth overlays are removed on quit. Confirmed display layouts/modes remain for

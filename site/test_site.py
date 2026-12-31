@@ -1,6 +1,7 @@
 """Build and integrity checks with no network or release credentials."""
 
 import hashlib
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 import subprocess
@@ -245,6 +246,74 @@ class SiteTests(unittest.TestCase):
             self.assertEqual(
                 path.read_bytes(), (self.output / "downloads" / path.name).read_bytes()
             )
+
+    @patch("build.subprocess.run")
+    def test_support_report_and_issue_templates(self, run):
+        for archive in (None, self.archive):
+            with self.subTest(archive=archive):
+                folder = self.output.parent / (
+                    "support-preview" if archive is None else "support-release"
+                )
+                build.build(folder, archive)
+                html = (folder / "index.html").read_text()
+                for text in (
+                    "Copy support report",
+                    "serial numbers",
+                    "display IDs",
+                    "issues/new?template=hardware_report.yml",
+                    "issues/new?template=bug_report.yml",
+                ):
+                    self.assertIn(text, html)
+        run.assert_called_once()
+
+    @patch("build.subprocess.run")
+    def test_strict_csp_hygiene(self, run):
+        class CSPInspector(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_script = False
+                self.inline_styles = []
+                self.event_handlers = []
+                self.bad_scripts = []
+                self.script_bodies = []
+
+            def handle_starttag(self, tag, attrs):
+                attr_map = {name.lower(): value for name, value in attrs}
+                for name in attr_map:
+                    if name == "style":
+                        self.inline_styles.append(tag)
+                    elif name.startswith("on"):
+                        self.event_handlers.append((tag, name))
+                if tag.lower() == "script":
+                    self.in_script = True
+                    if not attr_map.get("src"):
+                        self.bad_scripts.append(attrs)
+
+            def handle_data(self, data):
+                if self.in_script and data.strip():
+                    self.script_bodies.append(data.strip())
+
+            def handle_endtag(self, tag):
+                if tag.lower() == "script":
+                    self.in_script = False
+
+        for archive in (None, self.archive):
+            with self.subTest(archive=archive):
+                folder = self.output.parent / (
+                    "csp-preview" if archive is None else "csp-release"
+                )
+                build.build(folder, archive)
+                html = (folder / "index.html").read_text()
+                inspector = CSPInspector()
+                inspector.feed(html)
+                self.assertEqual(inspector.inline_styles, [])
+                self.assertEqual(inspector.event_handlers, [])
+                self.assertEqual(inspector.bad_scripts, [])
+                self.assertEqual(inspector.script_bodies, [])
+                headers = (folder / "_headers").read_text()
+                self.assertRegex(headers, r"default-src\s+'self'")
+                self.assertRegex(headers, r"form-action\s+'none'")
+        run.assert_called_once()
 
 
 if __name__ == "__main__":
