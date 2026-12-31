@@ -79,7 +79,7 @@ nonisolated final class AppleSiliconDDCTransport: DDCTransport {
             // Some monitors only accept the repeat. Input can disconnect the
             // Mac, so send it once. The first successful Set can take effect
             // even if a repeat fails or is cancelled. Verify what happened.
-            if control != .input {
+            if control.kind != .input {
                 do { try setValue() } catch let error as DDCError
                     where error == .displayChanged || error == .ambiguousConnection
                 {

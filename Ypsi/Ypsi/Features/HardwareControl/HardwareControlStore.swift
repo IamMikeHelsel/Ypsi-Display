@@ -115,7 +115,9 @@ final class HardwareControlStore: ObservableObject {
 
     func setFraction(_ fraction: Double, for control: DDCControl, expected: DDCReading? = nil) async
     {
-        guard active, !isBusy, control != .input, let reading = readings[control] else { return }
+        guard active, !isBusy, control.kind == .continuous, let reading = readings[control] else {
+            return
+        }
         guard expected == nil || reading == expected else {
             message = DDCError.controlChanged.localizedDescription
             return
@@ -125,11 +127,27 @@ final class HardwareControlStore: ObservableObject {
         }
     }
 
-    func inputChange(for text: String) -> DDCInputChange? {
-        guard active, !isBusy, let input = readings[.input], let value = DDCPacket.inputValue(text),
-            input.current != value
+    func setMuted(_ muted: Bool, expected: DDCReading? = nil) async {
+        guard active, !isBusy, let reading = readings[.mute], reading.muteState != nil else {
+            return
+        }
+        guard expected == nil || reading == expected else {
+            message = DDCError.controlChanged.localizedDescription
+            return
+        }
+        let desired: DDCMuteState = muted ? .muted : .unmuted
+        await write(desired.rawValue, for: .mute)
+    }
+
+    func inputChange(to value: UInt16) -> DDCInputChange? {
+        guard active, !isBusy, value != 0, let input = readings[.input], input.current != value
         else { return nil }
         return DDCInputChange(target: target, generation: generation, from: input, to: value)
+    }
+
+    func inputChange(for text: String) -> DDCInputChange? {
+        guard let value = DDCPacket.inputValue(text) else { return nil }
+        return inputChange(to: value)
     }
 
     func setInput(_ change: DDCInputChange) async {
@@ -177,20 +195,30 @@ final class HardwareControlStore: ObservableObject {
             }
             guard active else { return }
             let observed = try validate(result, for: control)
-            guard control == .input || observed.maximum == current.maximum else {
+            guard control.kind == .input || observed.maximum == current.maximum else {
                 throw DDCError.controlChanged
             }
             readings[control] = observed
             failures[control] = nil
             if observed.current == value {
                 message = "\(control.title) verified on the monitor."
-            } else if control == .input {
-                message = String(
-                    format: "The monitor reported input 0x%04X after a request for 0x%04X.",
-                    observed.current, value)
             } else {
-                message =
-                    "\(control.title) returned \(observed.current) of \(observed.maximum). You requested \(value)."
+                switch control.kind {
+                case .input:
+                    message = String(
+                        format: "The monitor reported input 0x%04X after a request for 0x%04X.",
+                        observed.current, value)
+                case .mute:
+                    if let state = observed.muteState {
+                        message = "Monitor mute stayed \(state.label.lowercased()) on the monitor."
+                    } else {
+                        message = "\(control.title) returned an unexpected value."
+                    }
+                case .continuous:
+                    message =
+                        "\(control.title) returned \(observed.current) of \(observed.maximum). "
+                        + "You requested \(value)."
+                }
             }
         } catch is CancellationError {
             // Cancellation before the first transfer leaves the known value intact.
@@ -205,8 +233,7 @@ final class HardwareControlStore: ObservableObject {
     }
 
     private func validate(_ reading: DDCReading, for control: DDCControl) throws -> DDCReading {
-        guard control == .input ? reading.current != 0 : reading.hasContinuousRange
-        else { throw DDCError.invalidReply }
+        guard reading.isValid(for: control) else { throw DDCError.invalidReply }
         return reading
     }
 
