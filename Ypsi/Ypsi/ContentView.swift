@@ -298,7 +298,7 @@ struct AppearanceControls: View {
     private var controls: some View {
         let appearance = workspace.appearance(for: display.id)
         return GroupBox {
-            VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: compact ? 10 : 13) {
                 HStack {
                     Text("Appearance").font(.headline)
                     Spacer()
@@ -327,12 +327,36 @@ struct AppearanceControls: View {
                 ) {
                     workspace.setWarmth($0, for: display.id)
                 }
+                HStack(spacing: 6) {
+                    ForEach(AppearancePreset.allCases) { preset in
+                        presetButton(preset, active: preset.matches(appearance))
+                    }
+                }
                 if !compact {
                     Text("Dims and tints the image. The monitor backlight stays unchanged.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }.padding(8)
         }.disabled(workspace.hasPendingChange)
+    }
+
+    @ViewBuilder
+    private func presetButton(_ preset: AppearancePreset, active: Bool) -> some View {
+        let button = Button {
+            workspace.applyAppearancePreset(preset, for: display.id)
+        } label: {
+            Label(preset.rawValue, systemImage: preset.symbol)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .controlSize(.small)
+        .help(preset.summary)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        if active {
+            button.buttonStyle(.borderedProminent)
+        } else {
+            button.buttonStyle(.bordered)
+        }
     }
 
     private func slider(
@@ -358,6 +382,7 @@ struct AppOptions: View {
 
     var body: some View {
         Menu {
+            Button("Refresh displays", action: workspace.refresh)
             Button("Reset dimming & warmth", action: workspace.resetAppearance)
             Button("Display Settings…", action: openDisplaySettings)
             Divider()

@@ -54,7 +54,9 @@ struct SetupLibraryView: View {
                     "No saved setups", systemImage: "rectangle.stack",
                     description: Text("Adjust your displays, then save the current setup."))
             }
-            ForEach(workspace.setups) { setup in setupCard(setup) }
+            ForEach(Array(workspace.setups.enumerated()), id: \.element.id) { index, setup in
+                setupCard(setup, index: index)
+            }
             HStack {
                 Button("Import…", systemImage: "square.and.arrow.down") { importing = true }
                 Button("Export…", systemImage: "square.and.arrow.up") {
@@ -117,17 +119,35 @@ struct SetupLibraryView: View {
         }
     }
 
-    private func setupCard(_ setup: DisplaySetup) -> some View {
-        GroupBox {
+    private func setupCard(_ setup: DisplaySetup, index: Int) -> some View {
+        let status = workspace.setupStatus(for: setup)
+        return GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: "rectangle.stack.fill").foregroundStyle(.tint)
                     Text(setup.name).font(.headline).lineLimit(2)
+                    if status == .active {
+                        Label("Current", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                            .fixedSize()
+                    }
                     Spacer()
                     if let shortcut = workspace.setupShortcut(for: setup) {
                         Text(shortcut).font(.callout).foregroundStyle(.secondary).fixedSize()
                     }
                     Menu {
+                        if workspace.setups.count > 1 {
+                            Button("Move Up", systemImage: "arrow.up") {
+                                workspace.moveSetup(setup, direction: .up)
+                            }
+                            .disabled(index == 0)
+                            Button("Move Down", systemImage: "arrow.down") {
+                                workspace.moveSetup(setup, direction: .down)
+                            }
+                            .disabled(index == workspace.setups.count - 1)
+                            Divider()
+                        }
                         Button("Rename…") {
                             newName = setup.name
                             renaming = setup
@@ -154,7 +174,10 @@ struct SetupLibraryView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 Button("Preview setup") { workspace.applySetup(setup) }
-                    .disabled(!canCapture)
+                    .disabled(!status.canPreview)
+                if let reason = status.unavailableReason {
+                    Text(reason).font(.caption).foregroundStyle(.secondary)
+                }
             }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -344,6 +367,8 @@ struct NoticeDisclosure: View {
 struct WorkspaceSettingsView: View {
     @ObservedObject var workspace: DisplayWorkspace
     @StateObject private var login = LoginLaunchSettings()
+    @State private var copiedToken = 0
+    @State private var copiedReport = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -438,12 +463,44 @@ struct WorkspaceSettingsView: View {
                         "Setups, favorites and preferences stay on this Mac. Exported setups include display identifiers."
                     )
                     Text(
-                        "On Apple silicon, choose Check controls to read a compatible external monitor’s backlight, contrast, volume and input. Availability depends on the monitor and connection."
+                        "On Apple silicon, choose Check controls to read a compatible external monitor’s backlight, contrast, volume, mute and input. Availability depends on the monitor and connection."
                     )
                     Text(
                         "Virtual displays use undocumented macOS features that can change with system updates."
                     )
-                    Button("Open Display Settings…") { openDisplaySettings() }
+                    HStack {
+                        Button(
+                            copiedReport ? "Copied" : "Copy support report",
+                            systemImage: copiedReport ? "checkmark" : "doc.on.doc"
+                        ) {
+                            let report = workspace.supportReport()
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(report.formattedText, forType: .string)
+                            copiedReport = true
+                            copiedToken += 1
+                        }
+                        Button("Open Display Settings…") { openDisplaySettings() }
+                    }
+                    .task(id: copiedToken) {
+                        guard copiedToken > 0 else { return }
+                        try? await Task.sleep(for: .seconds(2.5))
+                        if !Task.isCancelled { copiedReport = false }
+                    }
+                    DisclosureGroup("Preview support report") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: workspace.supportReport().formattedText)
+                                .font(.caption.monospaced())
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(
+                                "Omits serial numbers, display IDs, display names, "
+                                    + "setup names, and file paths."
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        .padding(.top, 6)
+                    }
                 }.font(.callout).foregroundStyle(.secondary).padding(8)
             }
         }.onAppear { login.refresh() }

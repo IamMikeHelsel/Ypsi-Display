@@ -362,6 +362,15 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
         updateAppearance(for: id) { $0.warmth = value }
     }
 
+    func setAppearance(_ value: DisplayAppearance, for id: CGDirectDisplayID) {
+        let target = value.normalized
+        updateAppearance(for: id) { $0 = target }
+    }
+
+    func applyAppearancePreset(_ preset: AppearancePreset, for id: CGDirectDisplayID) {
+        setAppearance(preset.appearance, for: id)
+    }
+
     private func updateAppearance(
         for id: CGDirectDisplayID, update: (inout DisplayAppearance) -> Void
     ) {
@@ -502,6 +511,141 @@ final class DisplayWorkspace: ObservableObject, DisplayMonitorDelegate {
             try editSetup(setup, replacingWith: nil)
             statusMessage = "Deleted “\(setup.name)”."
         }
+    }
+
+    func moveSetup(_ setup: DisplaySetup, direction: SetupMoveDirection) {
+        perform {
+            guard let index = setups.firstIndex(of: setup) else {
+                throw WorkspaceError.changedSetup
+            }
+            let target = index + (direction == .up ? -1 : 1)
+            guard setups.indices.contains(target) else { return }
+            var result = setups
+            result.swapAt(index, target)
+            try replaceSetups(result)
+            statusMessage = "Moved “\(setup.name)” \(direction == .up ? "up" : "down")."
+        }
+    }
+
+    func setupStatus(for setup: DisplaySetup) -> SetupStatus {
+        if virtualDisplay.displayID != nil { return .blockedByVirtualDisplay }
+        if hasPendingChange { return .blockedByPendingChange }
+        var identityCounts: [String: Int] = [:]
+        for display in displays where !display.settingsKey.hasPrefix("session-") {
+            identityCounts[display.settingsKey, default: 0] += 1
+        }
+        var connectedByID: [String: DisplayInfo] = [:]
+        for display in displays where identityCounts[display.settingsKey] == 1 {
+            connectedByID[display.settingsKey] = display
+        }
+        let missing = setup.displays.filter { connectedByID[$0.identity] == nil }
+        if !missing.isEmpty { return .missingDisplays(missing.map(\.name)) }
+        if setup.displays.count != displays.count { return .extraDisplaysConnected }
+        let allMatch = setup.displays.allSatisfy { saved in
+            guard let live = connectedByID[saved.identity],
+                let controller = controller(for: live),
+                let currentMode = controller.currentMode,
+                saved.mode.matches(currentMode)
+            else { return false }
+            let mirrorMatches: Bool
+            if let sourceIdentity = saved.mirrorSource {
+                guard let sourceLive = connectedByID[sourceIdentity] else { return false }
+                mirrorMatches = live.mirrorSourceID == sourceLive.id
+            } else {
+                mirrorMatches =
+                    live.mirrorSourceID == 0
+                    && live.bounds.origin.x.rounded() == saved.x
+                    && live.bounds.origin.y.rounded() == saved.y
+            }
+            return mirrorMatches && appearance(for: live.id).matchesRounded(saved.appearance)
+        }
+        return allMatch ? .active : .ready
+    }
+
+    func supportReport(environment: SupportReport.Environment? = nil) -> SupportReport {
+        let resolvedEnvironment = environment ?? .current
+        let entries = displays.enumerated().map { offset, display -> SupportReport.DisplayEntry in
+            let kind: SupportReport.DisplayKind
+            if virtualDisplay.displayID == display.id {
+                kind = .virtual
+            } else if display.isBuiltIn {
+                kind = .builtIn
+            } else {
+                kind = .external
+            }
+            let role: SupportReport.DisplayRole
+            if display.mirrorSourceID != 0 {
+                let sourceIndex = displays.firstIndex { $0.id == display.mirrorSourceID }.map {
+                    $0 + 1
+                }
+                role = .mirrored(sourceIndex: sourceIndex)
+            } else if display.isMainDisplay {
+                role = .main
+            } else {
+                role = .extended
+            }
+            let hardwareControls: SupportReport.HardwareControlReport
+            switch kind {
+            case .virtual:
+                hardwareControls = .notApplicableVirtual
+            case .builtIn:
+                hardwareControls = .notApplicableBuiltIn
+            case .external:
+                if let hardware = hardwareController(for: display) {
+                    if hardware.hasProbed {
+                        let status = Dictionary(
+                            uniqueKeysWithValues: DDCControl.allCases.map {
+                                ($0, hardware.readings[$0] != nil)
+                            })
+                        hardwareControls = .probed(status)
+                    } else {
+                        hardwareControls = .notChecked
+                    }
+                } else {
+                    hardwareControls = .unavailable
+                }
+            }
+            let pointWidth =
+                display.currentPointSize.width.isFinite
+                ? Int(display.currentPointSize.width.rounded()) : 0
+            let pointHeight =
+                display.currentPointSize.height.isFinite
+                ? Int(display.currentPointSize.height.rounded()) : 0
+            let pixelWidth =
+                display.resolution.width.isFinite ? Int(display.resolution.width.rounded()) : 0
+            let pixelHeight =
+                display.resolution.height.isFinite ? Int(display.resolution.height.rounded()) : 0
+            return SupportReport.DisplayEntry(
+                index: offset + 1,
+                kind: kind,
+                role: role,
+                pointWidth: pointWidth,
+                pointHeight: pointHeight,
+                pixelWidth: pixelWidth,
+                pixelHeight: pixelHeight,
+                uiScale: display.uiScale,
+                refreshRate: display.refreshRate,
+                availableModeCount: controller(for: display)?.allModes.count,
+                colorSpace: SupportReport.sanitizeColorSpace(display.colorSpaceName),
+                potentialHDRHeadroom: display.potentialHDRHeadroom,
+                hasStableIdentity: hasStableIdentity(display),
+                restoreOnConnect: preference(for: display).restoreOnConnect,
+                appearance: appearance(for: display.id),
+                hardwareControls: hardwareControls
+            )
+        }
+        let snapshot = SupportReport.Snapshot(
+            environment: resolvedEnvironment,
+            savedSetupCount: setups.count,
+            virtualDisplayActive: virtualDisplay.displayID != nil,
+            linkAppearance: preferences.linkAppearance,
+            brightnessShortcutsEnabled: preferences.shortcutsEnabled,
+            previewShortcutsEnabled: preferences.previewShortcutsEnabled,
+            hasPendingChange: hasPendingChange,
+            hasInterruptedPreview: hasInterruptedPreview,
+            displays: entries
+        )
+        return SupportReport(snapshot: snapshot)
     }
 
     private func editSetup(_ original: DisplaySetup, replacingWith updated: DisplaySetup?) throws {

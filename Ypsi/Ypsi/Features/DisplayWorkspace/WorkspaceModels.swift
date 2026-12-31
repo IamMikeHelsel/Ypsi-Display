@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-struct DisplayAppearance: Codable, Equatable {
+nonisolated struct DisplayAppearance: Codable, Equatable, Sendable {
     var brightness: Double = 1
     var warmth: Double = 0
 
@@ -14,6 +14,85 @@ struct DisplayAppearance: Codable, Equatable {
     var isValid: Bool {
         brightness.isFinite && warmth.isFinite
             && (0.15...1).contains(brightness) && (0...1).contains(warmth)
+    }
+
+    func matchesRounded(_ other: Self) -> Bool {
+        let lhs = normalized
+        let rhs = other.normalized
+        return Int((lhs.brightness * 100).rounded()) == Int((rhs.brightness * 100).rounded())
+            && Int((lhs.warmth * 100).rounded()) == Int((rhs.warmth * 100).rounded())
+    }
+}
+
+nonisolated enum AppearancePreset: String, CaseIterable, Identifiable, Sendable {
+    case daylight = "Daylight"
+    case evening = "Evening"
+    case dim = "Dim"
+
+    var id: String { rawValue }
+
+    var appearance: DisplayAppearance {
+        switch self {
+        case .daylight: return DisplayAppearance(brightness: 1.0, warmth: 0.0)
+        case .evening: return DisplayAppearance(brightness: 0.75, warmth: 0.55)
+        case .dim: return DisplayAppearance(brightness: 0.40, warmth: 0.70)
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .daylight: return "sun.max"
+        case .evening: return "sun.haze"
+        case .dim: return "moon"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .daylight: return "100% brightness, 0% warmth"
+        case .evening: return "75% brightness, 55% warmth"
+        case .dim: return "40% brightness, 70% warmth"
+        }
+    }
+
+    func matches(_ value: DisplayAppearance) -> Bool { appearance.matchesRounded(value) }
+}
+
+nonisolated enum SetupMoveDirection: Equatable, Sendable {
+    case up
+    case down
+}
+
+nonisolated enum SetupStatus: Equatable, Sendable {
+    case active
+    case ready
+    case missingDisplays([String])
+    case extraDisplaysConnected
+    case blockedByVirtualDisplay
+    case blockedByPendingChange
+
+    var canPreview: Bool {
+        switch self {
+        case .active, .ready: return true
+        case .missingDisplays, .extraDisplaysConnected, .blockedByVirtualDisplay,
+            .blockedByPendingChange:
+            return false
+        }
+    }
+
+    var unavailableReason: String? {
+        switch self {
+        case .active, .ready:
+            return nil
+        case .missingDisplays(let names):
+            return "Connect \(names.joined(separator: ", ")) to preview."
+        case .extraDisplaysConnected:
+            return "Disconnect extra displays to preview."
+        case .blockedByVirtualDisplay:
+            return "Remove the virtual display to preview."
+        case .blockedByPendingChange:
+            return "Finish the current change to preview."
+        }
     }
 }
 

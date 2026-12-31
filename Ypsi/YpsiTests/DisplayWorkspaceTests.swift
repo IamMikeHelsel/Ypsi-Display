@@ -1405,6 +1405,214 @@ final class DisplayWorkspaceTests: XCTestCase {
         layout[0].origin.x = .infinity
         XCTAssertThrowsError(try DisplayLayout.validate(layout))
     }
+
+    func test_MoveSetupReordersLibraryUpdatesShortcutSlotsAndPersists() {
+        for title in ["One", "Two", "Three", "Four"] {
+            workspace.saveSetup(named: title)
+        }
+        workspace.setPreviewShortcutsEnabled(true)
+        let one = workspace.setups[0]
+        let two = workspace.setups[1]
+        let three = workspace.setups[2]
+        let four = workspace.setups[3]
+        XCTAssertEqual(workspace.setupShortcut(for: one), "⌃⌥⌘ 1")
+        XCTAssertEqual(workspace.setupShortcut(for: two), "⌃⌥⌘ 2")
+        XCTAssertEqual(workspace.setupShortcut(for: three), "⌃⌥⌘ 3")
+        XCTAssertNil(workspace.setupShortcut(for: four))
+
+        workspace.moveSetup(four, direction: .up)
+        XCTAssertEqual(workspace.setups.map(\.name), ["One", "Two", "Four", "Three"])
+        XCTAssertEqual(workspace.setupShortcut(for: four), "⌃⌥⌘ 3")
+        XCTAssertNil(workspace.setupShortcut(for: three))
+        XCTAssertEqual(workspace.statusMessage, "Moved “Four” up.")
+
+        workspace.moveSetup(four, direction: .up)
+        XCTAssertEqual(workspace.setups.map(\.name), ["One", "Four", "Two", "Three"])
+        XCTAssertEqual(workspace.setupShortcut(for: four), "⌃⌥⌘ 2")
+        XCTAssertEqual(workspace.setupShortcut(for: two), "⌃⌥⌘ 3")
+        let persisted = WorkspacePreferenceStore(defaults: defaults).load()
+        XCTAssertEqual(persisted.setups.map(\.name), ["One", "Four", "Two", "Three"])
+
+        workspace.moveSetup(one, direction: .down)
+        XCTAssertEqual(workspace.setups.map(\.name), ["Four", "One", "Two", "Three"])
+        XCTAssertEqual(workspace.setupShortcut(for: four), "⌃⌥⌘ 1")
+        XCTAssertEqual(workspace.setupShortcut(for: one), "⌃⌥⌘ 2")
+        XCTAssertEqual(workspace.statusMessage, "Moved “One” down.")
+        let reloaded = WorkspacePreferenceStore(defaults: defaults).load()
+        XCTAssertEqual(reloaded.setups.map(\.name), ["Four", "One", "Two", "Three"])
+    }
+
+    func test_MoveSetupRejectsStaleSnapshotAndIgnoresBounds() {
+        workspace.saveSetup(named: "First")
+        workspace.saveSetup(named: "Second")
+        let first = workspace.setups[0]
+        let second = workspace.setups[1]
+
+        workspace.moveSetup(first, direction: .up)
+        XCTAssertNil(workspace.errorMessage)
+        XCTAssertNil(workspace.statusMessage)
+        XCTAssertEqual(workspace.setups.map(\.name), ["First", "Second"])
+
+        workspace.moveSetup(second, direction: .down)
+        XCTAssertNil(workspace.errorMessage)
+        XCTAssertNil(workspace.statusMessage)
+        XCTAssertEqual(workspace.setups.map(\.name), ["First", "Second"])
+
+        workspace.renameSetup(first, to: "Renamed")
+        workspace.moveSetup(first, direction: .down)
+        XCTAssertEqual(workspace.errorMessage, WorkspaceError.changedSetup.localizedDescription)
+        XCTAssertEqual(workspace.setups.map(\.name), ["Renamed", "Second"])
+    }
+
+    func test_SetupStatusDistinguishesActiveReadyMissingAndExtraDisplays() throws {
+        workspace.saveSetup(named: "Desk")
+        let desk = try XCTUnwrap(workspace.setups.first)
+        XCTAssertEqual(workspace.setupStatus(for: desk), .active)
+        XCTAssertTrue(workspace.setupStatus(for: desk).canPreview)
+        XCTAssertNil(workspace.setupStatus(for: desk).unavailableReason)
+
+        workspace.setBrightness(0.5, for: 41)
+        XCTAssertEqual(workspace.setupStatus(for: desk), .ready)
+        XCTAssertTrue(workspace.setupStatus(for: desk).canPreview)
+        workspace.setBrightness(1.0, for: 41)
+        XCTAssertEqual(workspace.setupStatus(for: desk), .active)
+
+        system.setCurrent(system.alternatives[41]!)
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .ready)
+        system.setCurrent(system.originals[41]!)
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .active)
+
+        system.displays[1].bounds.origin.x = 2000
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .ready)
+        system.displays[1].bounds.origin.x = 1920
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .active)
+
+        system.displays[1].mirrorSourceID = 41
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .ready)
+        system.displays[1].mirrorSourceID = 0
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .active)
+
+        let removed = system.displays.removeLast()
+        workspace.refresh()
+        let missingStatus = workspace.setupStatus(for: desk)
+        XCTAssertEqual(missingStatus, .missingDisplays(["Panel 2"]))
+        XCTAssertFalse(missingStatus.canPreview)
+        XCTAssertNotNil(missingStatus.unavailableReason)
+
+        system.displays.append(removed)
+        let extraMode = DisplayMode(
+            displayID: 43, pointSize: CGSize(width: 1920, height: 1080),
+            pixelSize: CGSize(width: 3840, height: 2160), refreshRate: 60, isHiDPI: true)
+        system.current[43] = extraMode
+        system.available[43] = [extraMode]
+        system.displays.append(
+            DisplayInfo(
+                displayID: 43, name: "Panel 3",
+                resolution: extraMode.pixelSize, currentPointSize: extraMode.pointSize,
+                refreshRate: 60, colorSpaceName: "sRGB", isMainDisplay: false, isBuiltIn: false,
+                brightness: 1, persistentID: "panel-c",
+                bounds: CGRect(x: 3840, y: 0, width: 1920, height: 1080)))
+        workspace.refresh()
+        let extraStatus = workspace.setupStatus(for: desk)
+        XCTAssertEqual(extraStatus, .extraDisplaysConnected)
+        XCTAssertFalse(extraStatus.canPreview)
+        XCTAssertNotNil(extraStatus.unavailableReason)
+
+        system.displays.removeLast()
+        let originalID = system.displays[1].persistentID
+        system.displays[1].persistentID = system.displays[0].persistentID
+        workspace.refresh()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .missingDisplays(["Panel 1", "Panel 2"]))
+
+        system.displays[1].persistentID = originalID
+        workspace.refresh()
+        try XCTUnwrap(workspace.controller(for: system.displays[0]))
+            .applyFavorite(system.alternatives[41]!)
+        let blockedStatus = workspace.setupStatus(for: desk)
+        XCTAssertEqual(blockedStatus, .blockedByPendingChange)
+        XCTAssertFalse(blockedStatus.canPreview)
+        XCTAssertNotNil(blockedStatus.unavailableReason)
+        try XCTUnwrap(workspace.controller(for: system.displays[0])).revertModeChange()
+        XCTAssertEqual(workspace.setupStatus(for: desk), .active)
+    }
+
+    func test_AppearancePresetsRespectBoundsLinkingResetAndMakeZeroHardwareWrites() async throws {
+        XCTAssertEqual(AppearancePreset.allCases, [.daylight, .evening, .dim])
+        let transport = ZeroHardwareTransport()
+        let localDefaults = try XCTUnwrap(UserDefaults(suiteName: suite + ".presets"))
+        defer { localDefaults.removePersistentDomain(forName: suite + ".presets") }
+        let localWorkspace = DisplayWorkspace(
+            provider: system, modes: system, switcher: system,
+            configurationService: system, appearanceService: appearance,
+            preferenceStore: WorkspacePreferenceStore(defaults: localDefaults),
+            favoritesStore: UserDefaultsDisplayFavoriteStore(
+                defaults: localDefaults, identity: { "preset-\($0)" }),
+            hardwareTransport: transport, enableIntegrations: false)
+        defer { localWorkspace.shutdown() }
+
+        localWorkspace.applyAppearancePreset(.dim, for: 41)
+        XCTAssertTrue(AppearancePreset.dim.matches(localWorkspace.appearance(for: 41)))
+        XCTAssertEqual(localWorkspace.appearance(for: 41).brightness, 0.40, accuracy: 0.0001)
+        XCTAssertEqual(localWorkspace.appearance(for: 41).warmth, 0.70, accuracy: 0.0001)
+        XCTAssertEqual(localWorkspace.appearance(for: 42), DisplayAppearance())
+
+        localWorkspace.setAppearance(DisplayAppearance(brightness: 2.0, warmth: -1.0), for: 41)
+        XCTAssertEqual(
+            localWorkspace.appearance(for: 41),
+            DisplayAppearance(brightness: 1, warmth: 0))
+        XCTAssertTrue(AppearancePreset.daylight.matches(localWorkspace.appearance(for: 41)))
+
+        localWorkspace.setAppearance(DisplayAppearance(brightness: 0.01, warmth: 5.0), for: 41)
+        XCTAssertEqual(
+            localWorkspace.appearance(for: 41),
+            DisplayAppearance(brightness: 0.15, warmth: 1.0))
+
+        localWorkspace.setLinked(true)
+        localWorkspace.applyAppearancePreset(.evening, for: 41)
+        for id in [CGDirectDisplayID(41), 42] {
+            XCTAssertTrue(AppearancePreset.evening.matches(localWorkspace.appearance(for: id)))
+            XCTAssertEqual(localWorkspace.appearance(for: id).brightness, 0.75, accuracy: 0.0001)
+            XCTAssertEqual(localWorkspace.appearance(for: id).warmth, 0.55, accuracy: 0.0001)
+        }
+
+        localWorkspace.resetAppearance()
+        for id in [CGDirectDisplayID(41), 42] {
+            XCTAssertTrue(AppearancePreset.daylight.matches(localWorkspace.appearance(for: id)))
+        }
+
+        let counts = await transport.counts()
+        XCTAssertEqual(counts.reads, 0)
+        XCTAssertEqual(counts.writes, 0)
+    }
+}
+
+private actor ZeroHardwareTransport: DDCTransport {
+    private var readCount = 0
+    private var writeCount = 0
+
+    func read(_ control: DDCControl, target: DDCDisplayTarget) async throws -> DDCReading {
+        readCount += 1
+        return control == .mute
+            ? DDCReading(current: 2, maximum: 2)
+            : DDCReading(current: 100, maximum: 100)
+    }
+
+    func write(
+        _ control: DDCControl, value: UInt16, expected: DDCReading, target: DDCDisplayTarget,
+        permit: HardwareWritePermit
+    ) async throws -> DDCReading {
+        writeCount += 1
+        try permit.beginTransfer()
+        return DDCReading(current: value, maximum: expected.maximum)
+    }
+
+    func counts() -> (reads: Int, writes: Int) { (readCount, writeCount) }
 }
 
 @MainActor
@@ -1445,7 +1653,9 @@ private actor PausedMonitorTransport: DDCTransport {
     }
 
     func read(_ control: DDCControl, target: DDCDisplayTarget) async throws -> DDCReading {
-        DDCReading(current: 100, maximum: 100)
+        control == .mute
+            ? DDCReading(current: 2, maximum: 2)
+            : DDCReading(current: 100, maximum: 100)
     }
 
     func write(

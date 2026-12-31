@@ -16,10 +16,17 @@ struct QuickControls: View {
                 if !workspace.setups.isEmpty {
                     Menu("Setups") {
                         ForEach(workspace.setups) { setup in
-                            Button(setup.name) { workspace.applySetup(setup) }
-                                .disabled(
-                                    workspace.hasPendingChange
-                                        || workspace.virtualDisplay.displayID != nil)
+                            let status = workspace.setupStatus(for: setup)
+                            Button {
+                                workspace.applySetup(setup)
+                            } label: {
+                                if status == .active {
+                                    Label(setup.name, systemImage: "checkmark")
+                                } else {
+                                    Text(setup.name)
+                                }
+                            }
+                            .disabled(!status.canPreview)
                         }
                         Divider()
                         Button("Manage setups…") { show(.setups) }

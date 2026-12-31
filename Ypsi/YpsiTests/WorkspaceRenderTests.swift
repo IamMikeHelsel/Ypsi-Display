@@ -61,6 +61,17 @@ final class WorkspaceRenderTests: XCTestCase {
         XCTAssertFalse(result.labels.contains("Check controls"), result.labels)
     }
 
+    func test_SettingsRenderShowsCopySupportReportAndNoRawIdentity() async throws {
+        let size = CGSize(width: 854, height: 1200)
+        let view = ContentView(workspace: workspace, page: .constant(.settings))
+            .frame(width: size.width, height: size.height)
+        let result = try await snapshot(view, named: "Settings", dark: false)
+        XCTAssertEqual(result.size, size)
+        XCTAssertTrue(result.labels.contains("Copy support report"), result.labels)
+        XCTAssertFalse(result.labels.contains("studio"), result.labels)
+        XCTAssertFalse(result.labels.contains("laptop"), result.labels)
+    }
+
     private func snapshot<V: View>(_ view: V, named name: String, dark: Bool) async throws
         -> (size: CGSize, labels: String)
     {
