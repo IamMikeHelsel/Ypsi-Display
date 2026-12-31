@@ -97,7 +97,7 @@
       <p class="eyebrow">The workspace</p>
       <h2>Set up your desk <br>just once.</h2>
       <ul>
-        <li><svg aria-hidden="true"><use href="icons.svg#Layers"/></svg><div><h3>Switch the whole setup</h3><p>Save your layout, display modes, dimming, and warmth together. Keep a setup for writing and another for presenting.</p></div></li>
+        <li><svg aria-hidden="true"><use href="icons.svg#Layers"/></svg><div><h3>Switch the whole setup</h3><p>Save your layout, display modes, dimming, and warmth together, then reorder saved setups or pick quick appearance presets for Daylight, Evening, or Dim.</p></div></li>
         <li><svg aria-hidden="true"><use href="icons.svg#Timer"/></svg><div><h3>Try a new resolution</h3><p>Choose a sharper HiDPI mode or make text larger. Ypsi restores the previous mode after 15 seconds unless you choose Keep.</p></div></li>
         <li><svg aria-hidden="true"><use href="icons.svg#MonitorPlay"/></svg><div><h3>Make room for a screen share</h3><p>Create a temporary virtual display for your presentation. Keep your notes on your own screen.</p></div></li>
       </ul>
@@ -159,7 +159,7 @@ ypsi</code>
         </details>
         <details><summary>Built-in and external screens</summary>
           <p>Dim or warm the image on Mac screens, Apple displays and external monitors. Ypsi offers the resolutions and refresh rates macOS reports. The Mac, cable and dock can all affect that list.</p>
-          <p><strong>Physical backlight and contrast</strong> require Apple silicon and a compatible DDC/CI monitor. Try a direct connection if a dock blocks controls. Use macOS brightness controls for built-in displays.</p>
+          <p><strong>Physical monitor controls</strong> (backlight, contrast, volume, mute, and common input presets) require Apple silicon and a compatible DDC/CI monitor. Input switches ask for confirmation; keep the monitor’s buttons within reach to switch back. Try a direct connection if a dock blocks controls. Use macOS brightness controls for built-in displays.</p>
         </details>
         <details><summary>What we’ve tested</summary>
           <p>On an M4 Max Mac we changed and restored brightness and contrast on a Dell U2720Q. Volume changes didn’t take effect. We read the input without switching it.</p>
@@ -169,7 +169,7 @@ ypsi</code>
         <div class="first-run">
           <h3>Try it on your Mac</h3>
           <p>Click the display icon in your menu bar. Move <strong>Warmth</strong> a little, then choose <strong>Reset all</strong> to clear dimming and warmth on every display.</p>
-          <p><a href="mailto:mike@lab44.dev?subject=Ypsi%20feedback">Send feedback</a> or <a href="https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml">report a bug</a>. Include your Mac model, macOS version, monitor and connection. Leave out serial numbers and display IDs.</p>
+          <p><a href="mailto:mike@lab44.dev?subject=Ypsi%20feedback">Send feedback</a>, <a href="https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml">report a bug</a>, or <a href="https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=hardware_report.yml">share a hardware report</a>. In Ypsi, choose <strong>Settings → Copy support report</strong>—it leaves out serial numbers and display IDs.</p>
           <a class="more" href="https://github.com/IamMikeHelsel/Ypsi-Display">View source on GitHub <svg aria-hidden="true"><use href="icons.svg#ArrowUpRight"/></svg></a>
         </div>
       </div>
@@ -183,10 +183,11 @@ ypsi</code>
     </div>
     <div>
       <details><summary>Is Ypsi a free alternative to BetterDisplay?</summary><p>Yes. Ypsi focuses on everyday display controls, saved setups and a temporary virtual screen. It’s an independent project. Features such as HDR boosting and custom physical display modes are outside its current scope.</p></details>
-      <details><summary>Does Ypsi change my monitor’s backlight?</summary><p>The menu sliders dim or tint the image. To change a physical backlight, open the workspace, select an external display and choose Monitor controls → Check controls. Ypsi reads the values back from the monitor and reports any mismatch.</p></details>
+      <details><summary>Does Ypsi change my monitor’s backlight?</summary><p>The menu sliders dim or tint the image. To adjust physical backlight, contrast, volume, mute, or common input presets, open the workspace, select an external display and choose Monitor controls → Check controls. Ypsi reads values back from the monitor and reports any mismatch. Input switches ask for confirmation and rely on the monitor’s buttons to switch back.</p></details>
       <details><summary>What happens if my screen goes blank?</summary><p>Wait 15 seconds without choosing Keep after a resolution or layout change. Ypsi tries to restore the previous configuration. If restoration fails, choose Retry Revert. If the app closed unexpectedly, reopen Ypsi, reconnect the original screens and choose Restore. A monitor input switch is different. Use the monitor’s buttons to return to the Mac input.</p></details>
       <details><summary>Can I move setups to another Mac?</summary><p>In Setups, export a JSON backup and import it on the other Mac. The same displays and modes must be available before you can apply it. Remove temporary virtual displays first.</p></details>
       <details><summary>Where does my data go?</summary><p>Ypsi stores favorites, settings, setups and a temporary recovery copy on your Mac. It has no account or analytics. Exported backups include display identifiers. The demo runs in your browser and never changes your Mac’s settings.</p></details>
+      <details><summary>How do I report a bug or share hardware results?</summary><p>Open <strong>Settings → Copy support report</strong> to copy a redacted summary offline. It omits serial numbers, display IDs, display names, setup names, and file paths. Paste it into a <a href="https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml">bug report</a>, a <a href="https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=hardware_report.yml">hardware compatibility report</a>, or an <a href="mailto:mike@lab44.dev?subject=Ypsi%20support">email to support</a>.</p></details>
       <details><summary>How do I get back to the original picture?</summary><p>Choose Reset all in Appearance to remove dimming and warmth across displays. Quitting Ypsi also removes its overlays and temporary virtual display. Confirmed resolutions and monitor settings stay in effect.</p></details>
     </div>
   </section>

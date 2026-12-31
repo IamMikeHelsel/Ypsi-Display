@@ -6,16 +6,78 @@ nonisolated enum DDCControl: UInt8, CaseIterable, Identifiable, Sendable {
     case brightness = 0x10
     case contrast = 0x12
     case volume = 0x62
+    case mute = 0x8D
     case input = 0x60
 
+    enum Kind: Equatable, Sendable {
+        case continuous
+        case mute
+        case input
+    }
+
     var id: UInt8 { rawValue }
+    var kind: Kind {
+        switch self {
+        case .brightness, .contrast, .volume: .continuous
+        case .mute: .mute
+        case .input: .input
+        }
+    }
     var title: String {
         switch self {
         case .brightness: "Hardware brightness"
         case .contrast: "Contrast"
         case .volume: "Monitor volume"
+        case .mute: "Monitor mute"
         case .input: "Input source"
         }
+    }
+}
+
+nonisolated enum DDCMuteState: UInt16, Equatable, Sendable {
+    case muted = 1
+    case unmuted = 2
+
+    var isMuted: Bool { self == .muted }
+    var label: String { self == .muted ? "Muted" : "Unmuted" }
+}
+
+/// Verified VESA MCCS 2.2a/3.0 desktop input codes. Monitors may map ports differently,
+/// and USB-C / Thunderbolt inputs have no universal standard code.
+nonisolated enum DDCStandardInput: UInt16, CaseIterable, Identifiable, Sendable {
+    case displayPort1 = 0x000F
+    case displayPort2 = 0x0010
+    case hdmi1 = 0x0011
+    case hdmi2 = 0x0012
+    case dvi1 = 0x0003
+    case dvi2 = 0x0004
+    case vga1 = 0x0001
+
+    var id: UInt16 { rawValue }
+    var name: String {
+        switch self {
+        case .displayPort1: "DisplayPort 1"
+        case .displayPort2: "DisplayPort 2"
+        case .hdmi1: "HDMI 1"
+        case .hdmi2: "HDMI 2"
+        case .dvi1: "DVI 1"
+        case .dvi2: "DVI 2"
+        case .vga1: "VGA 1"
+        }
+    }
+    var hexCode: String { Self.hex(rawValue) }
+
+    static func hex(_ value: UInt16) -> String { String(format: "0x%04X", value) }
+
+    static func standardName(for code: UInt16) -> String? {
+        Self(rawValue: code)?.name
+    }
+
+    static func formatted(_ code: UInt16) -> String {
+        if let name = standardName(for: code) {
+            return "\(hex(code)) (\(name))"
+        }
+        return hex(code)
     }
 }
 
@@ -60,6 +122,21 @@ nonisolated struct DDCReading: Equatable, Sendable {
 
     var hasContinuousRange: Bool { maximum > 0 && current <= maximum }
 
+    // VESA MCCS VCP 0x8D uses 1 = mute, 2 = unmute in the low byte and Screen Blank in the
+    // high byte. Reject non-zero high bytes, 0/1 boolean firmware (max 1), and other values.
+    var muteState: DDCMuteState? {
+        guard maximum == 0 || maximum == 2 else { return nil }
+        return DDCMuteState(rawValue: current)
+    }
+
+    func isValid(for control: DDCControl) -> Bool {
+        switch control.kind {
+        case .continuous: hasContinuousRange
+        case .mute: muteState != nil
+        case .input: current != 0
+        }
+    }
+
     func adjustedFraction(increasing: Bool) -> Double? {
         let next = Int(current) + (increasing ? 1 : -1)
         guard hasContinuousRange, (0...Int(maximum)).contains(next) else { return nil }
@@ -75,10 +152,15 @@ nonisolated struct DDCReading: Equatable, Sendable {
 
     func validateWrite(_ value: UInt16, for control: DDCControl, expected: DDCReading) throws {
         guard self == expected else { throw DDCError.controlChanged }
-        if control == .input {
-            guard value != 0, current != 0 else { throw DDCError.invalidValue }
-        } else {
+        switch control.kind {
+        case .continuous:
             guard hasContinuousRange, value <= maximum else { throw DDCError.invalidValue }
+        case .mute:
+            guard muteState != nil, DDCMuteState(rawValue: value) != nil else {
+                throw DDCError.invalidValue
+            }
+        case .input:
+            guard value != 0, current != 0 else { throw DDCError.invalidValue }
         }
     }
 }

@@ -116,7 +116,7 @@ final class HardwareControlTests: XCTestCase {
         await transport.setUnsupported(.input)
         let store = HardwareControlStore(target: target, transport: transport)
         await store.refresh()
-        XCTAssertEqual(store.readings.count, 3)
+        XCTAssertEqual(store.readings.count, DDCControl.allCases.count - 1)
         XCTAssertNotNil(store.failures[.input])
         XCTAssertTrue(store.hasProbed)
         XCTAssertFalse(store.isBusy)
@@ -467,7 +467,7 @@ final class HardwareControlTests: XCTestCase {
         await store.refresh()
         await store.setFraction(0.5, for: .brightness)
         XCTAssertEqual(bus.packets.count, 1)
-        XCTAssertEqual(bus.readCount, 5)
+        XCTAssertEqual(bus.readCount, DDCControl.allCases.count + 1)
         XCTAssertNil(store.readings[.brightness])
         XCTAssertEqual(store.message, DDCError.readbackUnavailable.localizedDescription)
     }
@@ -534,6 +534,239 @@ final class HardwareControlTests: XCTestCase {
         _ = try await transport.read(.brightness, target: target)
         XCTAssertEqual(bus.packets.count, 1)
     }
+
+    func test_MutePacketsAndDecodeMatchVCP8DWireFixtures() throws {
+        XCTAssertEqual(DDCPacket.read(.mute), [0x82, 0x01, 0x8d, 0x31])
+        XCTAssertEqual(
+            DDCPacket.write(.mute, value: DDCMuteState.muted.rawValue),
+            [0x84, 0x03, 0x8d, 0x00, 0x01, 0x34]
+        )
+        XCTAssertEqual(
+            DDCPacket.write(.mute, value: DDCMuteState.unmuted.rawValue),
+            [0x84, 0x03, 0x8d, 0x00, 0x02, 0x37]
+        )
+        let unmutedReply: [UInt8] = [
+            0x6e, 0x88, 0x02, 0x00, 0x8d, 0x00, 0x00, 0x02, 0x00, 0x02, 0x39,
+        ]
+        let mutedReply: [UInt8] = [
+            0x6e, 0x88, 0x02, 0x00, 0x8d, 0x00, 0x00, 0x02, 0x00, 0x01, 0x3a,
+        ]
+        let zeroMaxMutedReply: [UInt8] = [
+            0x6e, 0x88, 0x02, 0x00, 0x8d, 0x00, 0x00, 0x00, 0x00, 0x01, 0x38,
+        ]
+        let unmuted = try DDCPacket.decode(unmutedReply, for: .mute)
+        XCTAssertEqual(unmuted, DDCReading(current: 2, maximum: 2))
+        XCTAssertEqual(unmuted.muteState, .unmuted)
+        XCTAssertEqual(unmuted.muteState?.isMuted, false)
+        XCTAssertEqual(unmuted.muteState?.label, "Unmuted")
+        XCTAssertTrue(unmuted.isValid(for: .mute))
+
+        let muted = try DDCPacket.decode(mutedReply, for: .mute)
+        XCTAssertEqual(muted, DDCReading(current: 1, maximum: 2))
+        XCTAssertEqual(muted.muteState, .muted)
+        XCTAssertEqual(muted.muteState?.isMuted, true)
+        XCTAssertEqual(muted.muteState?.label, "Muted")
+        XCTAssertTrue(muted.isValid(for: .mute))
+
+        let zeroMaxMuted = try DDCPacket.decode(zeroMaxMutedReply, for: .mute)
+        XCTAssertEqual(zeroMaxMuted, DDCReading(current: 1, maximum: 0))
+        XCTAssertEqual(zeroMaxMuted.muteState, .muted)
+        XCTAssertTrue(zeroMaxMuted.isValid(for: .mute))
+
+        XCTAssertThrowsError(try DDCPacket.decode(unmutedReply, for: .volume))
+    }
+
+    func test_MuteRejectsInvalidValuesAndScreenBlankHighBytes() async throws {
+        let invalidReadings = [
+            DDCReading(current: 0, maximum: 2),
+            DDCReading(current: 3, maximum: 2),
+            DDCReading(current: 0, maximum: 0),
+            DDCReading(current: 1, maximum: 1),
+            DDCReading(current: 2, maximum: 100),
+            DDCReading(current: 0x0101, maximum: 2),
+            DDCReading(current: 0x0102, maximum: 0),
+            DDCReading(current: 0x0201, maximum: 0x0202),
+        ]
+        for reading in invalidReadings {
+            XCTAssertNil(reading.muteState)
+            XCTAssertFalse(reading.isValid(for: .mute))
+            XCTAssertThrowsError(try reading.validateWrite(1, for: .mute, expected: reading)) {
+                XCTAssertEqual($0 as? DDCError, .invalidValue)
+            }
+        }
+        let blankAndMuteReply: [UInt8] = [
+            0x6e, 0x88, 0x02, 0x00, 0x8d, 0x00, 0x00, 0x02, 0x01, 0x01, 0x3b,
+        ]
+        let decoded = try DDCPacket.decode(blankAndMuteReply, for: .mute)
+        XCTAssertEqual(decoded.current, 0x0101)
+        XCTAssertNil(decoded.muteState)
+
+        let valid = DDCReading(current: 2, maximum: 2)
+        for badTarget: UInt16 in [0, 3, 0x0101, 0x0202] {
+            XCTAssertThrowsError(try valid.validateWrite(badTarget, for: .mute, expected: valid)) {
+                XCTAssertEqual($0 as? DDCError, .invalidValue)
+            }
+        }
+        XCTAssertThrowsError(
+            try valid.validateWrite(1, for: .mute, expected: DDCReading(current: 1, maximum: 2))
+        ) {
+            XCTAssertEqual($0 as? DDCError, .controlChanged)
+        }
+
+        let transport = FakeDDCTransport()
+        await transport.setReading(DDCReading(current: 0x0101, maximum: 2), for: .mute)
+        let store = HardwareControlStore(target: target, transport: transport)
+        await store.refresh()
+        XCTAssertNil(store.readings[.mute])
+        XCTAssertEqual(store.failures[.mute], DDCError.invalidReply.localizedDescription)
+
+        await transport.setReading(valid, for: .mute)
+        await store.refresh()
+        await store.setFraction(0.5, for: .mute)
+        let writes = await transport.writes
+        XCTAssertTrue(writes.isEmpty)
+    }
+
+    func test_MuteToggleVerifiesReadbackAndHandlesIgnoredOrFailedReadback() async {
+        let transport = FakeDDCTransport()
+        let store = HardwareControlStore(target: target, transport: transport)
+        await store.refresh()
+        XCTAssertEqual(store.readings[.mute], DDCReading(current: 2, maximum: 2))
+
+        await store.setMuted(true)
+        await transport.setReading(DDCReading(current: 1, maximum: 2), for: .mute)
+        XCTAssertEqual(store.readings[.mute]?.muteState, .muted)
+        XCTAssertTrue(store.message?.contains("verified") == true)
+
+        await store.setMuted(true)
+        await store.setMuted(false, expected: DDCReading(current: 2, maximum: 2))
+        XCTAssertEqual(store.message, DDCError.controlChanged.localizedDescription)
+
+        await transport.setObservedValue(1)
+        await store.setMuted(false)
+        XCTAssertEqual(store.readings[.mute]?.muteState, .muted)
+        XCTAssertEqual(store.message, "Monitor mute stayed muted on the monitor.")
+        XCTAssertFalse(store.message?.contains("verified") == true)
+
+        await transport.setFailure(.readbackUnavailable)
+        await store.setMuted(false)
+        XCTAssertNil(store.readings[.mute])
+        XCTAssertEqual(store.failures[.mute], DDCError.readbackUnavailable.localizedDescription)
+        let writes = await transport.writes
+        XCTAssertEqual(writes, [1, 2, 2])
+    }
+
+    func test_MuteFailsIndependentlyDuringProbe() async {
+        let transport = FakeDDCTransport()
+        await transport.setUnsupported(.mute)
+        let store = HardwareControlStore(target: target, transport: transport)
+        await store.refresh()
+        XCTAssertEqual(store.readings.count, DDCControl.allCases.count - 1)
+        XCTAssertNil(store.readings[.mute])
+        XCTAssertEqual(store.failures[.mute], DDCError.unsupportedControl.localizedDescription)
+        XCTAssertNotNil(store.readings[.brightness])
+        XCTAssertNotNil(store.readings[.contrast])
+        XCTAssertNotNil(store.readings[.volume])
+        XCTAssertNotNil(store.readings[.input])
+        await store.setMuted(true)
+        let writes = await transport.writes
+        XCTAssertTrue(writes.isEmpty)
+    }
+
+    func test_MuteRepeatsSetAndVerifiesReadbackOnBus() async throws {
+        let bus = SimulatedBus(read: { count in
+            DDCReading(current: count == 1 ? 2 : 1, maximum: 2)
+        })
+        let result = try await AppleSiliconDDCTransport { _ in bus }.write(
+            .mute, value: DDCMuteState.muted.rawValue,
+            expected: DDCReading(current: 2, maximum: 2),
+            target: target, permit: HardwareWritePermit())
+        XCTAssertEqual(result, DDCReading(current: 1, maximum: 2))
+        XCTAssertEqual(bus.packets, Array(repeating: DDCPacket.write(.mute, value: 1), count: 2))
+        XCTAssertEqual(bus.readCount, 2)
+    }
+
+    func test_StandardInputPresetsMatchMCCSAndPreserveFull16BitCodes() {
+        let expected: [(DDCStandardInput, UInt16, String, String)] = [
+            (.displayPort1, 0x000F, "DisplayPort 1", "0x000F"),
+            (.displayPort2, 0x0010, "DisplayPort 2", "0x0010"),
+            (.hdmi1, 0x0011, "HDMI 1", "0x0011"),
+            (.hdmi2, 0x0012, "HDMI 2", "0x0012"),
+            (.dvi1, 0x0003, "DVI 1", "0x0003"),
+            (.dvi2, 0x0004, "DVI 2", "0x0004"),
+            (.vga1, 0x0001, "VGA 1", "0x0001"),
+        ]
+        XCTAssertEqual(DDCStandardInput.allCases.count, expected.count)
+        for (preset, code, name, hex) in expected {
+            XCTAssertEqual(preset.rawValue, code)
+            XCTAssertEqual(preset.name, name)
+            XCTAssertEqual(preset.hexCode, hex)
+            XCTAssertEqual(DDCStandardInput.standardName(for: code), name)
+            XCTAssertEqual(DDCStandardInput.formatted(code), "\(hex) (\(name))")
+        }
+        XCTAssertNil(DDCStandardInput.standardName(for: 0x0111))
+        XCTAssertEqual(DDCStandardInput.formatted(0x0111), "0x0111")
+        XCTAssertNil(DDCStandardInput.standardName(for: 0x1B1B))
+        XCTAssertEqual(DDCStandardInput.formatted(0x1B1B), "0x1B1B")
+        XCTAssertNil(DDCStandardInput.standardName(for: 0x001B))
+        XCTAssertNil(DDCStandardInput.standardName(for: 0x0000))
+        XCTAssertFalse(
+            DDCStandardInput.allCases.contains {
+                $0.name.localizedCaseInsensitiveContains("USB")
+            })
+    }
+
+    func test_PresetInputChangeBindsMonitorGenerationAndCodesAndSendsSingleShot() async throws {
+        let coordinator = HardwareWriteCoordinator()
+        let transport = FakeDDCTransport()
+        let initial = DDCReading(current: DDCStandardInput.hdmi1.rawValue, maximum: 0)
+        await transport.setReading(initial, for: .input)
+        let store = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        XCTAssertNil(store.inputChange(to: DDCStandardInput.displayPort1.rawValue))
+        await store.refresh()
+        XCTAssertNil(store.inputChange(to: 0))
+        XCTAssertNil(store.inputChange(to: DDCStandardInput.hdmi1.rawValue))
+
+        let change = try XCTUnwrap(store.inputChange(to: DDCStandardInput.displayPort1.rawValue))
+        XCTAssertEqual(change.target, target)
+        XCTAssertEqual(change.generation, store.generation)
+        XCTAssertEqual(change.from, initial)
+        XCTAssertEqual(change.to, DDCStandardInput.displayPort1.rawValue)
+
+        let other = HardwareControlStore(
+            target: DDCDisplayTarget(displayID: 42, identity: "panel-b"),
+            transport: transport, coordinator: coordinator)
+        await other.refresh()
+        await other.setInput(change)
+
+        coordinator.gate.suspend()
+        store.invalidate()
+        let replacement = HardwareControlStore(
+            target: target, transport: transport, coordinator: coordinator)
+        coordinator.gate.resume(ifGeneration: replacement.generation)
+        await replacement.refresh()
+        await replacement.setInput(change)
+        XCTAssertEqual(replacement.message, DDCError.displayChanged.localizedDescription)
+        let writes = await transport.writes
+        XCTAssertTrue(writes.isEmpty)
+
+        let bus = SimulatedBus(read: { count in
+            DDCReading(
+                current: count == 1
+                    ? DDCStandardInput.hdmi1.rawValue
+                    : DDCStandardInput.displayPort1.rawValue,
+                maximum: 0)
+        })
+        let result = try await AppleSiliconDDCTransport { _ in bus }.write(
+            .input, value: DDCStandardInput.displayPort1.rawValue,
+            expected: initial, target: target, permit: HardwareWritePermit())
+        XCTAssertEqual(
+            result, DDCReading(current: DDCStandardInput.displayPort1.rawValue, maximum: 0))
+        XCTAssertEqual(
+            bus.packets, [DDCPacket.write(.input, value: DDCStandardInput.displayPort1.rawValue)])
+        XCTAssertEqual(bus.readCount, 2)
+    }
 }
 
 /// Exercises the serial queue, cancellation and wire sequence without opening
@@ -543,18 +776,24 @@ private final class SimulatedBus: DDCConnection, Sendable {
     private let reads = Mutex(0)
     private let preparations = Mutex(0)
     private let writes = Mutex<[[UInt8]]>([])
-    private let onRead: @Sendable (Int) throws -> DDCReading
+    private let onRead: @Sendable (DDCControl, Int) throws -> DDCReading
     private let onPrepare: Hook
     private let onTransfer: Hook
 
     init(
-        read: @escaping @Sendable (Int) throws -> DDCReading = { _ in
-            DDCReading(current: 100, maximum: 100)
-        },
+        read: (@Sendable (Int) throws -> DDCReading)? = nil,
         prepare: @escaping Hook = { _ in },
         transfer: @escaping Hook = { _ in }
     ) {
-        onRead = read
+        if let read {
+            onRead = { _, count in try read(count) }
+        } else {
+            onRead = { control, _ in
+                control == .mute
+                    ? DDCReading(current: 2, maximum: 2)
+                    : DDCReading(current: 100, maximum: 100)
+            }
+        }
         onPrepare = prepare
         onTransfer = transfer
     }
@@ -564,6 +803,7 @@ private final class SimulatedBus: DDCConnection, Sendable {
 
     func read(_ control: DDCControl) throws -> DDCReading {
         try onRead(
+            control,
             reads.withLock {
                 $0 += 1
                 return $0
@@ -596,6 +836,7 @@ private actor FakeDDCTransport: DDCTransport {
     private var observed: UInt16?
     private var observedMaximum: UInt16?
     private var reading = DDCReading(current: 100, maximum: 100)
+    private var readingOverrides: [DDCControl: DDCReading] = [:]
     private var onPausedRead: (@Sendable () -> Void)?
     private var continuation: CheckedContinuation<Void, Never>?
 
@@ -605,9 +846,17 @@ private actor FakeDDCTransport: DDCTransport {
     func setObservedValue(_ value: UInt16) { observed = value }
     func setObservedMaximum(_ maximum: UInt16) { observedMaximum = maximum }
     func setReading(_ reading: DDCReading) { self.reading = reading }
+    func setReading(_ reading: DDCReading, for control: DDCControl) {
+        readingOverrides[control] = reading
+    }
     func resumeRead() {
         continuation?.resume()
         continuation = nil
+    }
+
+    private func currentReading(for control: DDCControl) -> DDCReading {
+        if let override = readingOverrides[control] { return override }
+        return control == .mute ? DDCReading(current: 2, maximum: 2) : reading
     }
 
     func read(_ control: DDCControl, target: DDCDisplayTarget) async throws -> DDCReading {
@@ -619,7 +868,7 @@ private actor FakeDDCTransport: DDCTransport {
             }
         }
         if control == unsupported { throw DDCError.unsupportedControl }
-        return reading
+        return currentReading(for: control)
     }
 
     func write(
@@ -629,10 +878,11 @@ private actor FakeDDCTransport: DDCTransport {
         async throws
         -> DDCReading
     {
-        try reading.validateWrite(value, for: control, expected: expected)
+        let current = currentReading(for: control)
+        try current.validateWrite(value, for: control, expected: expected)
         try permit.beginTransfer()
         writes.append(value)
         if let failure { throw failure }
-        return DDCReading(current: observed ?? value, maximum: observedMaximum ?? reading.maximum)
+        return DDCReading(current: observed ?? value, maximum: observedMaximum ?? current.maximum)
     }
 }

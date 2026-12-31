@@ -10,8 +10,8 @@ and [compatibility guide](docs/compatibility.md).
 | Version and build in Settings, automatic source previews | [Release channels](docs/release-channels.md), [publisher and tests](scripts/README.md) |
 | Offline license and hardware warnings | [Hardware notice spec](docs/hardware-notice-spec.md), [EULA](EULA.txt) and [MIT license](LICENSE) |
 | Inventory and mode selection | [App models](Ypsi/Ypsi/README.md), [native tests](Ypsi/YpsiTests/README.md) |
-| Quick controls, saved setups, appearance, recovery and virtual displays | [Display workspace](Ypsi/Ypsi/Features/DisplayWorkspace/README.md) |
-| Physical monitor controls | [Hardware service](Ypsi/Ypsi/Features/HardwareControl/README.md) |
+| Quick controls, appearance presets (`Daylight`, `Evening`, `Dim`), saved setups with ordering and status, redacted support report, recovery and virtual displays | [Display workspace](Ypsi/Ypsi/Features/DisplayWorkspace/README.md) |
+| Physical monitor controls (DDC/CI backlight, contrast, volume, mute and standard MCCS input presets or custom codes) | [Hardware service](Ypsi/Ypsi/Features/HardwareControl/README.md) |
 | Source previews and stable verification | [Distribution spec](docs/public-distribution-spec.md), [channel guide](docs/release-channels.md) |
 | [Interactive preview](https://ypsi.lab44.dev/), Homebrew instructions and branded link preview | [Website and share card](site/README.md) |
 

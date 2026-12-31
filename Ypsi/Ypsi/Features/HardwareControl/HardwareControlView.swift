@@ -33,6 +33,11 @@ struct HardwareControlView: View {
                         }.disabled(store.isBusy)
                     }
                 }
+                if let reading = store.readings[.mute], let muteState = reading.muteState {
+                    HardwareMuteRow(state: muteState) { muted in
+                        Task { await store.setMuted(muted, expected: reading) }
+                    }.disabled(store.isBusy)
+                }
                 if let input = store.readings[.input] {
                     inputSource(input)
                 }
@@ -41,7 +46,8 @@ struct HardwareControlView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 } else if !store.hasProbed && !store.isBusy {
                     Text(
-                        "Check which backlight, contrast, volume and input controls this monitor supports over DDC/CI."
+                        "Check which backlight, contrast, volume, mute and input controls "
+                            + "this monitor supports over DDC/CI."
                     )
                     .font(.callout).foregroundStyle(.secondary)
                 }
@@ -71,8 +77,13 @@ struct HardwareControlView: View {
                 Task { await store.setInput(change) }
             }
         } message: { change in
+            let from = DDCStandardInput.formatted(change.from.current)
+            let to = DDCStandardInput.formatted(change.to)
             Text(
-                "Switch from \(hex(change.from.current)) to \(hex(change.to))? This Mac’s picture may disappear. Use the monitor’s buttons to switch back. Ypsi won’t restore the input automatically."
+                "Switch from \(from) to \(to)? Preset names are standard MCCS reference names; "
+                    + "your monitor may map ports differently. This Mac’s picture may disappear. "
+                    + "Use the monitor’s buttons to switch back. Ypsi won’t restore the input "
+                    + "automatically."
             )
         }
         .onChange(of: ObjectIdentifier(store)) { _, _ in
@@ -81,15 +92,25 @@ struct HardwareControlView: View {
         }
     }
 
-    private func hex(_ value: UInt16) -> String {
-        String(format: "0x%04X", value)
-    }
-
     private func inputSource(_ input: DDCReading) -> some View {
-        DisclosureGroup("Input source · \(hex(input.current))") {
+        DisclosureGroup("Input source · \(DDCStandardInput.formatted(input.current))") {
             VStack(alignment: .leading, spacing: 8) {
                 Text(
-                    "Use the code in your monitor’s manual. Switching inputs can disconnect this Mac."
+                    "Preset names are standard MCCS reference names; monitors may map ports "
+                        + "differently. USB-C and Thunderbolt inputs have no universal code, "
+                        + "so enter your monitor’s decimal or hex code below."
+                )
+                .font(.caption).foregroundStyle(.secondary)
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 112), spacing: 6)], spacing: 6
+                ) {
+                    ForEach(DDCStandardInput.allCases) { preset in
+                        inputPresetButton(preset, current: input.current)
+                    }
+                }
+                Text(
+                    "Use the code in your monitor’s manual. Switching inputs can disconnect "
+                        + "this Mac."
                 )
                 .font(.callout).foregroundStyle(.secondary)
                 HStack {
@@ -109,6 +130,74 @@ struct HardwareControlView: View {
             }.padding(.top, 6)
         }.font(.callout)
     }
+
+    private func inputPresetButton(_ preset: DDCStandardInput, current: UInt16) -> some View {
+        let isSelected = current == preset.rawValue
+        let button = Button {
+            pendingInput = store.inputChange(to: preset.rawValue)
+        } label: {
+            HStack(spacing: 4) {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                }
+                Text(preset.name)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        return styledPresetButton(button, isSelected: isSelected)
+            .controlSize(.small)
+            .disabled(store.inputChange(to: preset.rawValue) == nil)
+            .help("\(preset.name) (\(preset.hexCode))")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func styledPresetButton<Content: View>(
+        _ button: Content, isSelected: Bool
+    ) -> some View {
+        if isSelected {
+            button.buttonStyle(.borderedProminent)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+}
+
+private struct HardwareMuteRow: View {
+    let state: DDCMuteState
+    let commit: (Bool) -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: state.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .foregroundStyle(.tint)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            Text("Mute").frame(width: 72, alignment: .leading)
+            Spacer()
+            Text(state.label)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Toggle(
+                "Mute",
+                isOn: Binding(
+                    get: { state.isMuted },
+                    set: { muted in if isEnabled { commit(muted) } }
+                )
+            )
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .accessibilityLabel("Monitor mute")
+            .accessibilityValue(state.label)
+        }
+    }
 }
 
 private struct HardwareLevelRow: View {
@@ -123,6 +212,7 @@ private struct HardwareLevelRow: View {
         case .brightness: ("Backlight", "sun.max.fill")
         case .contrast: ("Contrast", "circle.lefthalf.filled")
         case .volume: ("Volume", "speaker.wave.2.fill")
+        case .mute: ("Mute", "speaker.slash.fill")
         case .input: ("Input", "cable.connector")
         }
     }

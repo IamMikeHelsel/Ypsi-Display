@@ -62,13 +62,15 @@ preferences separate from the Developer ID build. Quit Ypsi before switching cop
 
 ## Try it
 
-1. Click the display icon in your menu bar. Move **Brightness** or **Warmth**
-   to adjust the image. **Reset all** clears both effects on every screen.
+1. Click the display icon in your menu bar. Try **Daylight**, **Evening** or
+   **Dim**, or move **Brightness** and **Warmth**. **Reset all** clears both
+   effects on every screen. Use **Refresh displays** after reconnecting hardware.
 2. Choose **Open workspace** and select a display. Drag toward **Larger text**
    or **More space** and release. Choose **Keep** within 15 seconds or wait
    for Ypsi to restore the previous mode. If recovery fails, choose **Retry Revert**.
-3. Open **Setups** and choose **Save current**. A setup includes display modes,
-   layout and software appearance. Physical monitor settings stay separate.
+3. Open **Setups** and choose **Save current**. Use **Move Up** or **Move Down**
+   to set menu order and shortcut slots. A setup includes display modes, layout
+   and software appearance. Physical monitor settings stay separate.
 4. Close the workspace to keep Ypsi in the menu bar. Use the ellipsis menu to quit.
 
 ![Workspace with two example screens, appearance sliders, resolutions and monitor controls](site/workspace.webp)
@@ -83,16 +85,16 @@ If Ypsi closes during a preview, reconnect the original displays and choose **Re
 
 | Setup | Controls |
 |---|---|
-| Apple silicon or [supported Intel Mac](docs/compatibility.md#check-your-mac) | Dim or warm the image, choose available resolutions and refresh rates, star favorite modes and save setups. |
+| Apple silicon or [supported Intel Mac](docs/compatibility.md#check-your-mac) | Dim or warm the image, pick appearance presets (**Daylight**, **Evening**, **Dim**), choose available resolutions and refresh rates, star favorite modes and save or reorder setups. |
 | Built-in or Apple external screen | Use macOS for the physical backlight where available. |
-| Compatible DDC/CI monitor on Apple silicon | Choose **Monitor controls → Check controls** to check backlight, contrast, volume and input separately. A dock or adapter can block access. |
+| Compatible DDC/CI monitor on Apple silicon | Choose **Monitor controls → Check controls** to check backlight, contrast, volume, mute and input (standard MCCS presets or custom codes) separately. A dock or adapter can block access. |
 | Multiple screens | Identify and arrange displays, choose a main screen, mirror or extend the desktop. |
 | Screen sharing | Create a temporary HiDPI desktop at 30 or 60 Hz with a screen connected. |
 
 **Tested on hardware.** Using an M4 Max Mac, we changed and restored backlight
 and contrast on a Dell U2720Q. The monitor ignored a volume change.
 We also created and removed a virtual desktop at both refresh rates. Intel
-Macs, physical mirroring, input switching and wake recovery still need
+Macs, physical mirroring, mute, input switching and wake recovery still need
 hands-on testing. [See the test notes](docs/compatibility.md#what-weve-tested).
 
 DDC and virtual screens depend on undocumented macOS interfaces that may
@@ -101,10 +103,12 @@ HDR boosting and physical EDID overrides are outside its current scope.
 
 ## Help and sponsorship
 
-[Report a bug](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml)
-or [email support](mailto:mike@lab44.dev?subject=Ypsi%20support) with the Mac
-model, macOS version, monitor, connection and what happened. Leave out serial
-numbers and display IDs. [Report security issues privately](SECURITY.md).
+In Ypsi, choose **Settings → Copy support report** to copy a redacted summary
+that omits serial numbers, display IDs, display names, setup names and file paths.
+Share a [hardware compatibility report](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=hardware_report.yml),
+[report a bug](https://github.com/IamMikeHelsel/Ypsi-Display/issues/new?template=bug_report.yml)
+or [email support](mailto:mike@lab44.dev?subject=Ypsi%20support).
+[Report security issues privately](SECURITY.md).
 
 [Sponsor Ypsi or lend a display](SPONSORS.md) to help test more hardware.
 Sponsorship is optional. All features stay free.

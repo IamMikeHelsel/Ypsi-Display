@@ -1,0 +1,89 @@
+name: Hardware compatibility report
+description: Share monitor, dock, or Mac compatibility results for Ypsi
+title: "[Hardware]: "
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping map out real hardware compatibility! Check the [compatibility guide](https://github.com/IamMikeHelsel/Ypsi-Display/blob/testing/docs/compatibility.md) for the testing checklist.
+
+        In Ypsi, choose **Settings → Copy support report** to paste a redacted summary below. It omits serial numbers, display IDs, display names, setup names, and file paths.
+
+  - type: textarea
+    id: support-report
+    attributes:
+      label: Redacted support report (optional)
+      description: Output from **Settings → Copy support report**. Do not paste full setup exports or `UnfinishedPreview.json`.
+      render: text
+    validations:
+      required: false
+
+  - type: dropdown
+    id: macos-version
+    attributes:
+      label: macOS version
+      options:
+        - macOS 27 (Golden Gate)
+        - macOS 26 (Tahoe)
+        - Other (specify below)
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Mac model, chip, monitor, and cable or dock
+      description: Include any dock, hub, adapter, or cable model between the Mac and monitor.
+      placeholder: "e.g. Mac Studio M4 Max, Dell U2720Q, direct USB-C"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection type
+      description: Select every connection used in this test.
+      multiple: true
+      options:
+        - Built-in
+        - Direct USB-C / Thunderbolt
+        - Direct HDMI
+        - Direct DisplayPort
+        - Hub / Dock
+        - Adapter / Dongle
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: tested-features
+    attributes:
+      label: Tested features
+      description: Check the areas you tested on this setup.
+      options:
+        - label: Software dimming, warmth, and appearance presets (Daylight / Evening / Dim)
+          required: false
+        - label: Resolution / refresh preview (Keep and 15-second Revert)
+          required: false
+        - label: DDC/CI backlight and contrast
+          required: false
+        - label: DDC/CI volume and mute
+          required: false
+        - label: DDC/CI input source read / preset or code switch (and monitor-button return)
+          required: false
+        - label: Virtual display (30 / 60 Hz) and removal
+          required: false
+        - label: Multi-display arrangement, mirroring, or sleep/wake recovery
+          required: false
+
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: Describe what worked, what was ignored or unavailable, and any caveats or recovery steps needed.
+      placeholder: |
+        - Worked: ...
+        - Ignored / unavailable: ...
+        - Caveats: ...
+    validations:
+      required: true

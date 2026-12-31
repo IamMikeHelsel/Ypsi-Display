@@ -38,12 +38,17 @@ the app's interactive state is owned by `DisplayWorkspace`.
 Tests inject fake services. No regression test switches a real display mode or registers
 a real global hotkey.
 
-`HardwareControlStore` exposes only observed monitor values. Probing is explicit, controls
-fail independently, and writes are disabled during display previews. Read requests and ordinary
-absolute writes are sent twice for monitors that ignore the first transfer. An input
-switch is sent once because it may disconnect the Mac immediately. Replies
-must match the requested control and checksum. Hardware values are neither saved in setups
-nor written automatically on launch/reconnect; Reset dimming does not reset the monitor.
+`HardwareControlStore` exposes only observed monitor values. `DDCControl.Kind`
+distinguishes `.continuous` ranges, `.mute` toggles, and `.input` codes. Probing is
+explicit, controls fail independently, and writes are disabled during display previews.
+Read requests and ordinary absolute writes are sent twice for monitors that ignore the
+first transfer. An input switch is sent once because it may disconnect the Mac
+immediately. Replies must match the requested control and checksum. Mute (VCP `0x8D`)
+fails closed by rejecting Screen Blank high bytes and ambiguous `max == 1` ranges; valid
+toggles are verified via readback. `DDCStandardInput` provides exact 16-bit MCCS
+reference names without hardcoding a universal USB-C code. Hardware values are neither
+saved in setups nor written automatically on launch/reconnect; Reset dimming does not
+reset the monitor.
 
 ## Preview lifecycle
 
@@ -86,8 +91,17 @@ unresolved screens or modes.
 
 Renaming preserves the stored settings. Updating requires explicit confirmation and
 captures a new snapshot through the same checks as Save current. Both operations
-preserve the setup ID and its position in the library. A stale confirmation cannot
-overwrite or remove a setup that changed while the dialog was open.
+preserve the setup ID and its position in the library. `moveSetup` reorders the library
+while preserving setup IDs so **Move Up / Move Down** directly updates menu and shortcut
+order. A stale confirmation cannot overwrite or remove a setup that changed while the
+dialog was open.
+
+The workspace caches `SetupStatus` summaries (marking the active setup **Current** or
+flagging unavailable setups) alongside `AppearancePreset` definitions (`Daylight`,
+`Evening`, `Dim`). `SupportReport` is a pure redacted formatter that reads already
+captured workspace and cached hardware state with zero DDC bus probing, allowlisting
+and canonicalizing color-space names, replacing display/setup names with generic
+positional labels, and omitting serial numbers, display IDs, and file paths.
 
 ## Global shortcuts
 
@@ -100,9 +114,10 @@ disables the affected group and identifies the chord in Settings. Tests inject
 All chords use Control–Option–Command. Up, Down and 0 adjust or reset appearance.
 Left and Right cycle the starred resolutions on the screen under the pointer.
 Keys 1–3 preview setups in library order. Only occupied positions are registered.
-Deleting a setup shifts later setups forward. Preview shortcuts use the same
-display controllers and 15-second rollback path as the window and menu. The
-workspace calls `onShortcutPreview` to reveal the decision or a failed preflight.
+Reordering with `moveSetup` or deleting a setup updates which setups occupy slots 1–3.
+Preview shortcuts use the same display controllers and 15-second rollback path as the
+window and menu. The workspace calls `onShortcutPreview` to reveal the decision or a
+failed preflight.
 
 ## Permissions and integration
 
